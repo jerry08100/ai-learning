@@ -141,6 +141,7 @@ tools/extract.sh '<官方PDF網址>' out.txt            # 抽試題文字(答案
 
 - **程式碼**:MIT(見 `LICENSE`),作者 林亞澤。
 - **題庫內容**：題幹為 iPAS 官方公告試題與學習指引（著作權屬官方）；歷屆題解析為本站原創、學習指引題之解析屬官方。公開散布前請自行確認官方重製條款。
+- **ipasAI 中級模擬題**（`questions.json` 裡 `source="ipasAI"`、id `ipa-` 的 219 題）：改作自 [zero2005x/ipasAI](https://github.com/zero2005x/ipasAI) v0.3.0 開放教材（社群編寫、非經濟部官方），授權 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)。本站變更：重排選項順序（平衡正解位置）、數學式與 Markdown 記號改純文字、程式碼移到 `code` 欄。這部分依同一授權提供，**不得商業使用**，改作須以相同授權分享。
 
 ## 檔案結構
 

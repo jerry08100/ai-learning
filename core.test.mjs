@@ -1,7 +1,7 @@
 // node core.test.mjs  — 邏輯壞掉就會 throw。
 import assert from 'node:assert';
 import { nextBox, isMastered, scoreExam, progressStats, wrongQuestionIds, toMarkdown, reviewPriority,
-  bankOf, levelOf, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld } from './core.js';
+  bankOf, levelOf, isOfficial, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld } from './core.js';
 
 // 出題優先序:錯題(0) < 沒做過(1) < 做過未掌握(2) < 已掌握(3)
 assert.equal(reviewPriority({ box: 1, attempts: 2, wrong: 1 }), 0);
@@ -113,6 +113,13 @@ assert.equal(firstLevelWith(bank, bankOf('official')), '初級');
   const reset = mergeWorld({ notes: { d: { s: 'ok', t: 60 } }, passed: {}, cur: 'x', resetAt: 50 }, ph);
   assert.deepEqual(reset.notes, { d: { s: 'ok', t: 60 } }); assert.deepEqual(reset.passed, {}); assert.equal(reset.resetAt, 50);
   assert.deepEqual(mergeWorld({}, {}), { notes: {}, passed: {}, cur: undefined });
+}
+
+// ipasAI 開放教材題：自成一個題庫、不算官方（官方題庫與模擬考試卷都排除）
+{
+  const pa = { id: 'x1', level: '中級', subject: '中1', source: 'ipasAI' }, off = { id: 'x2', level: '中級', subject: '中1' };
+  assert.ok(bankOf('ipasAI').test(pa) && !bankOf('ipasAI').test(off));
+  assert.ok(!isOfficial(pa) && isOfficial(off) && !bankOf('official').test(pa));
 }
 
 console.log('PASS');

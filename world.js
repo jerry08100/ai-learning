@@ -49,6 +49,7 @@ async function pull() { const k = syncKey(); if (!k) return;
     if (canon(m) !== canon(remote)) push(); // 欄位順序不同不算變動，免得每次開頁都多傳一次（驗收 SUSPECTED）
   } catch {} }
 addEventListener('visibilitychange', () => { if (document.hidden && pushT) push(true); });
+addEventListener('online', () => push()); // 離線時的上傳會失敗，連回來補傳一次
 
 let W, KN, POOL, LS = new Map(); // world.json、知識點 id→內容、知識點 id→相關題目、知識點 id→互動關卡（*-lessons.json）
 const LN = (i) => W.regions[0].layers[i].name;
@@ -122,7 +123,12 @@ function hud() {
   $('#hud').innerHTML = `熟練 <b>${ok}</b>/${all.length}<br>開放 <b>${W.regions.filter(regionOpen).length}</b>/${W.regions.length} 區`;
 }
 const regionStatus = (r) => { if (!regionOpen(r)) return '未開放'; const n = r.layers.filter((_, i) => ST.passed[key(r, i)]).length; return n === 3 ? '全部通過' : `已過 ${n}/3 層`; };
+let leaveMsg = null; // 目前頁面離開前要確認的話（試煉中）
+// 瀏覽器返回鍵（v120）：從地圖進學習／試煉頁時記一筆歷史（wv）；「回地圖」與返回鍵都退回那筆，由 popstate 畫地圖，試煉中先確認、取消就把那筆補回去
+addEventListener('popstate', () => { if (history.state?.wv || $('#app').classList.contains('map-mode')) return;
+  if (leaveMsg && !confirm(leaveMsg)) { history.pushState({ wv: 1 }, ''); return; } leaveMsg = null; showMap(); });
 function showMap() {
+  if (history.state?.wv) return history.back();
   clearInterval(timer); FX?.stop(); $('#app').classList.add('map-mode'); hud();
   const na = nextAction();
   $('#view').innerHTML = `
@@ -133,7 +139,7 @@ function showMap() {
         return `<li><button data-id="${r.id}" class="${r.id === selId ? 'sel' : ''}"><span class="rname ${open ? '' : 'lock'}">${open ? '' : LOCK}${esc(r.name)}</span>
           <span class="rst">${regionStatus(r)}</span>${open ? `<span class="seg">${segs(c, 12)}</span>` : ''}</button></li>`; }).join('')}
         ${PORT ? `<li><button data-id="${PORT.id}" class="${PORT.id === selId ? 'sel' : ''}"><span class="rname">${PORT.name}</span><span class="rst">${PORT.domain}</span></button></li>` : ''}</ul>
-      <p class="foot"><span>${syncKey() ? '進度已跨裝置同步' : '進度只存在這台裝置'}</span><button class="lite" id="reset">重設進度</button></p>
+      <p class="foot"><span>${!syncKey() ? '進度只存在這台裝置' : navigator.onLine ? '進度已跨裝置同步' : '離線中，連線後自動同步'}</span><button class="lite" id="reset">重設進度</button></p>
     </div>
     <div class="mapbox" id="mapbox"><div class="mapview" id="mapview"><div class="mapwrap" id="mapwrap"><canvas id="cv" aria-label="地圖，點區域看進度；可拖曳或滾輪移動"></canvas></div></div></div>`;
   const cv = $('#cv'); MAP = makeMap(cv);
@@ -243,11 +249,12 @@ function bindQ(q, onDone) {
   });
 }
 // 學習與試煉頁的共用骨架：頂端一條（回地圖、標題、進度點），左卡片＋下方按鈕列，寬螢幕右側大綱
-function page({ title, dots = '', main, nav, side = '', onBack }) {
+function page({ title, dots = '', main, nav, side = '', guard = null }) {
+  leaveMsg = guard; if (!history.state?.wv) history.pushState({ wv: 1 }, '');
   $('#view').innerHTML = `<div class="lbar win"><button class="back" id="back">回地圖</button><span class="ttl">${esc(title)}</span><span class="dots" aria-hidden="true">${dots}</span>${side ? '<button class="pbtn-s" id="prog" aria-expanded="false" aria-controls="lside">進度</button>' : ''}</div>
     <div class="lgrid"><div class="lmain"><div class="card win" id="card">${main}</div><div class="nav">${nav}</div></div></div>
     ${side ? `<aside class="lside win" id="lside" aria-label="這一則的大綱與進度" hidden>${side}</aside>` : ''}`;
-  $('#back').onclick = onBack || showMap;
+  $('#back').onclick = showMap;
   { const cd = $('#card'); $('.nav').insertAdjacentHTML('afterbegin', '<div class="scrollcue" aria-hidden="true">▼ 往下還有內容</div>'); cd.onscroll = cue; } // 提示放在卡片外（按鈕列上方的空條），不蓋內容
   const pb = $('#prog'), ls = $('#lside');
   if (pb) {
@@ -470,7 +477,7 @@ function trial(r, i) {
   const title = `${r.name}　${L.name}試煉`;
   const draw = () => {
     const q = picks[at];
-    page({ title, onBack: () => { if (confirm('離開會放棄這次試煉，確定嗎？')) showMap(); },
+    page({ title, guard: '離開會放棄這次試煉，確定嗎？',
       dots: picks.map((_, j) => `<i class="${j === at ? 'on' : res[j] === true ? 'ok' : res[j] === false ? 'bad' : ''}"></i>`).join(''),
       main: `<span class="kind chk">試煉 ${at + 1}/${picks.length}</span>${qHtml(q)}`,
       nav: `<button class="pbtn" id="next" disabled>${at === picks.length - 1 ? '看結果' : '下一題'}</button>`,

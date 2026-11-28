@@ -1,5 +1,5 @@
 import { nextBox, isMastered, scoreExam, progressStats, wrongQuestionIds, toMarkdown, reviewPriority, MASTER_BOX,
-  BANKS, LEVELS, bankOf, levelOf, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions } from './core.js';
+  BANKS, LEVELS, isOfficial, bankOf, levelOf, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions } from './core.js';
 
 // 同一支程式跑兩座演武島：practice.html（AI 智能國，iPAS AI 應用規劃師）、earth-practice.html（地球永續國，iPAS 淨零碳規劃管理師）
 const EARTH = document.documentElement.dataset.quiz === 'earth';
@@ -224,7 +224,7 @@ async function ensureFreshCode() {
 
 // ---- helpers ----
 const subjects = () => [...new Set(DATA.questions.map((q) => q.subject))];
-const OFFICIAL_SRC = (q) => q.source !== '自製題' && q.source !== '延伸題'; // 非官方題不出現在模擬考試卷清單
+const OFFICIAL_SRC = isOfficial; // 非官方題不出現在模擬考試卷清單（來源清單在 core.js UNOFFICIAL）
 const papers = () => [...new Set(DATA.questions.filter(OFFICIAL_SRC).map((q) => `${q.level}｜${q.round}｜${q.subject}`))];
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // 顯示層：英文詞（Human-over-the-loop、Low-code…）不在連字號斷行；不改資料
@@ -290,8 +290,8 @@ function formatExp(text) {
     .replace(/([。；])\s*([(（][A-DＡ-Ｄ][)）])/g, '$1<br>$2')
     // 組合題/程式碼題不用 (A) 而是寫「原因 A：」「選項 B 的」,沒這條會整段擠成密文
     .replace(/([。；])\s*(原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ])/g, '$1<br>$2')
-    .replace(/([。；])\s*(核心概念|核心記憶點|記憶點)/g, '$1<br>$2')
-    .replace(/(^|<br>)\s*(正解\s*[(（][A-DＡ-Ｄ][)）]|本站補充|[(（][A-DＡ-Ｄ][)）]|原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ]|核心概念|核心記憶點|記憶點)/g, '$1<strong>$2</strong>'));
+    .replace(/([。；])\s*(核心概念|核心記憶點|記憶點|干擾項設計理由|延伸考點|出處：)/g, '$1<br>$2') // 後三個是 ipasAI 題的段落標題
+    .replace(/(^|<br>)\s*(正解\s*[(（][A-DＡ-Ｄ][)）]|本站補充|[(（][A-DＡ-Ｄ][)）]|原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ]|核心概念|核心記憶點|記憶點|干擾項設計理由|延伸考點)/g, '$1<strong>$2</strong>'));
 }
 // ---- 知識延伸（knowledge.json）----
 // 每題掛 0~2 則延伸知識:先用 topic 對應(精準),沒中才退回 chapter(概括)。索引在載入時建一次。
@@ -363,7 +363,9 @@ function guideLine(q) {
   if (!url && !q.chapter) return '';
   const ch = q.chapter ? `—『${esc(q.chapter)}』章` : '';
   const link = url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">開啟學習指引 ↗</a>` : '';
-  return `<p class="guide">教材對應：${esc(q.subject)} ${ch}${link}</p>`;
+  const tb = DATA.meta && DATA.meta.textbooks && DATA.meta.textbooks[q.subject]; // 中級：ipasAI 開放教科書（非官方，CC BY-NC-SA 4.0）
+  const book = tb ? ` <a href="${esc(tb)}" target="_blank" rel="noopener" title="社群開放教材，非官方；CC BY-NC-SA 4.0">中級開放教材 PDF（ipasAI）↗</a>` : '';
+  return `<p class="guide">教材對應：${esc(q.subject)} ${ch}${link}${book}</p>`;
 }
 // 快速做題：首頁一顆按鈕，用目前範圍偏好（首訪＝初級全題庫）智慧複習挑 QUICK_N 題直接開練。
 const QUICK_N = 10;
@@ -465,7 +467,8 @@ function setNav(active) {
 const rangeKey = (q) => q.chapter || q.subject;
 const srcOf = (q) => q.source || '歷屆';
 // 卡片來源標籤(練習卡與背題卡共用):非官方來源都要標示,其餘(歷屆)無標籤
-const SRC_TAG = { 學習指引: '學習指引範例', 自製題: '本站自製・非官方', 延伸題: '延伸練習・非官方' };
+const SRC_TAG = { 學習指引: '學習指引範例', 自製題: '本站自製・非官方', 延伸題: '延伸練習・非官方', ipasAI: 'ipasAI 開放教材・非官方' };
+const qCode = (q) => (q.code ? `<pre class="qcode"><code>${esc(q.code)}</code></pre>` : ''); // 程式判讀題的程式碼（ipasAI 題）
 const srcTag = (q) => SRC_TAG[q.source] ? ` <span class="src-tag">${SRC_TAG[q.source]}</span>` : '';
 // ---- 範圍選單 UI:題庫 → 級別 → 科目(三層,取代原本 31 個章節 checkbox)----
 // 練習頁、背題頁、快速做題共用同一份偏好:store.bank(單選) / store.lv(單選) / store.subs(多選,null=該層全選)。
@@ -605,7 +608,7 @@ function runPractice(pool, opts = {}) {
           <button class="star ${p.starred ? 'on' : ''}" id="star" aria-pressed="${!!p.starred}">${p.starred ? ICO_STAR_ON + '已標記' : ICO_STAR + '標記'}</button></div>
         <div class="qbody">
           <h3 class="qtext">${tx(q.question)}</h3>
-          ${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+          ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
           <div id="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}"><span class="ot">${tx(o)}</span></button>`).join('')}</div>
         </div>
       </section>
@@ -699,7 +702,7 @@ function study() {
     return `<section class="card">
       <p class="qmeta muted">${meta}</p>
       <h3>${tx(q.question)}</h3>
-      ${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+      ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
       <div class="study-opts">${opts}</div>
       ${showExp && q.explanation ? `<details class="study-exp" open><summary>解析</summary><div class="exp">${formatExp(q.explanation)}</div></details>` : ''}
       ${showExp ? knowHtml(q) : ''}
@@ -768,7 +771,7 @@ function runMock(pool, mins) {
         <div class="row"><p class="qmeta muted"><b>${i + 1} / ${pool.length}</b>・${esc(q.subject)}</p><span id="timer" class="timer">${fmt()}</span></div>
         <div class="qbody">
           <h3 class="qtext">${tx(q.question)}</h3>
-          ${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+          ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
         </div>
         <div class="qnav"><h3 class="sys">題號（已答 ${nDone} / ${pool.length}，點題號可跳題）</h3>
           <div class="qnav-g">${pool.map((_, n) => `<button class="qj${answers[n] !== null ? ' done' : ''}${n === i ? ' now' : ''}" data-n="${n}" aria-label="第 ${n + 1} 題${answers[n] !== null ? '，已作答' : ''}"${n === i ? ' aria-current="true"' : ''}>${n + 1}</button>`).join('')}</div></div>
@@ -843,7 +846,7 @@ function examReview(pool, answers) {
     return `<section class="card">
       <p class="qmeta muted">第 ${idx + 1} 題・<span class="${ok ? 'ok' : 'bad'}">${state}</span>${ok ? '' : `・正解：${ansLabel(q)}`}${srcTag(q)}</p>
       <h3>${tx(q.question)}</h3>
-      ${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+      ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
       <div class="study-opts">${opts}</div>
       ${q.explanation ? `<details class="study-exp" open><summary>解析</summary><div class="exp">${formatExp(q.explanation)}</div></details>` : ''}
       ${knowHtml(q)}

@@ -173,6 +173,7 @@
   .opt.picked::before { color:var(--k); background:var(--y); border-color:var(--y); }
   .opt.picked::after { content:"已選"; margin-left:auto; flex:none; font-size:calc(15px * var(--s)); color:var(--y); background:var(--k); padding:1px 8px 0; border:1px solid var(--y); }
   .opt:disabled { cursor:default; }
+  .qcode { margin:10px 0; padding:12px 14px; background:#0b0e22; border:1px solid var(--gold-d); color:var(--w); font:calc(15px * var(--s))/1.55 ui-monospace,Consolas,monospace; white-space:pre; overflow-x:auto; flex:none; tab-size:4; }
   .qfig { max-width:100%; max-height:42dvh; border:2px solid var(--gold); margin:10px 0; display:block; object-fit:contain; background:#fff; flex:none; }
 
   /* ---- 作答畫面：題目＋選項 │ 解析（寬螢幕左右並排、等高撐滿、各欄內捲） ---- */
@@ -453,7 +454,7 @@
     <p id="banner">題目為 iPAS 淨零碳規劃管理師官方公告試題（答案皆官方）與少量本站自製題；解析為本站自寫，僅供參考。</p>
     <p>本站修改自 yazelin/ipas-ai-quiz（MIT）</p>
   </footer>
-  <script type="module" src="app.js?v=119"></script>
+  <script type="module" src="app.js?v=120"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

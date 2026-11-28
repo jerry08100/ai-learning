@@ -73,12 +73,16 @@ export function wrongQuestionIds(questions, progress) {
 
 // ---- 練習範圍:題庫 → 級別 → 科目(三層)。純篩選,UI 在 app.js。----
 // 非官方題(自製題/延伸題)的隔離改由「題庫」這層負責,預設 official,不再靠章節名比對。
+// 非官方題來源（v120 加 ipasAI：zero2005x/ipasAI 開放教材中級模擬題，CC BY-NC-SA 4.0）；官方題庫、模擬考試卷都排除這些
+export const UNOFFICIAL = ['自製題', '延伸題', 'ipasAI'];
+export const isOfficial = (q) => !UNOFFICIAL.includes(q.source);
 export const BANKS = [
-  { key: 'official', label: '官方題（歷屆＋學習指引）', test: (q) => q.source !== '自製題' && q.source !== '延伸題' },
+  { key: 'official', label: '官方題（歷屆＋學習指引）', test: isOfficial },
   { key: '歷屆', label: '官方・只練歷屆考古題', test: (q) => (q.source || '歷屆') === '歷屆' },
   { key: '學習指引', label: '官方・只練學習指引範例', test: (q) => q.source === '學習指引' },
   { key: '自製題', label: '本站自製題（非官方）', test: (q) => q.source === '自製題' },
   { key: '延伸題', label: '延伸練習題（非官方）', test: (q) => q.source === '延伸題' },
+  { key: 'ipasAI', label: 'ipasAI 中級模擬題（非官方・開放教材）', test: (q) => q.source === 'ipasAI' },
   { key: 'all', label: '全部（官方＋非官方）', test: () => true },
 ];
 export const LEVELS = [['初級', '初級'], ['中級', '中級'], ['all', '全部']];
