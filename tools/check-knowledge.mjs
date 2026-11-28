@@ -36,6 +36,7 @@ for (const n of notes) {
 }
 const miss = new Map();
 for (const q of Q.questions) {
+  if (q.note) { for (const id of [].concat(q.note)) if (!seen.has(id)) fail.push(`${q.id}: note 指到不存在的知識點 ${id}`); continue; } // 題目自帶 note＝逐題指定
   if (byTopic.has(norm(q.topic)) || byChap.has(q.chapter)) continue;
   const k = q.chapter || q.subject || '(無章節)';
   miss.set(k, (miss.get(k) || 0) + 1);
@@ -70,6 +71,7 @@ for (const q of Q.questions) {
   if (!bySrc.has(src)) bySrc.set(src, [0, 0]);
   const row = bySrc.get(src);
   row[0]++;
+  if (q.note) { if (q.note.length) row[1]++; continue; } // note 空清單＝明確不掛
   if (byTopic.has(norm(q.topic))) { row[1]++; continue; }
   const pool = byChap.get(q.chapter);
   if (!pool) { fbNone++; continue; }

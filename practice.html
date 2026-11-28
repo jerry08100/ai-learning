@@ -182,6 +182,7 @@
   .qtext { font-size:calc(clamp(20px, 1.35vw, 25px) * var(--s)); line-height:1.55; margin:10px 0 6px; font-weight:600; }
   .qbody { flex:1; min-height:0; display:flex; flex-direction:column; }
   .qbody > .qtext { flex:none; }
+  .qintro { margin:10px 0 0; line-height:1.6; flex:none; color:var(--w); }  /* 題組說明（程式碼上方） */
   .qbody #opts { flex:none; display:flex; flex-direction:column; margin-top:8px; }
   #opts .opt { flex:none; margin:0 0 10px; }
   #opts .opt:last-child { margin-bottom:0; }
@@ -454,7 +455,7 @@
     <p id="banner">題目為 iPAS 官方公告試題與學習指引（答案皆官方）；歷屆題解析為本站自寫、學習指引題為官方解析，僅供參考。</p>
     <p>本站修改自 yazelin/ipas-ai-quiz（MIT）・<a href="https://github.com/zero2005x/ipasAI" target="_blank" rel="noopener">ipasAI 題</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA</a></p>
   </footer>
-  <script type="module" src="app.js?v=120"></script>
+  <script type="module" src="app.js?v=121"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

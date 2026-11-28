@@ -469,6 +469,12 @@ const srcOf = (q) => q.source || '歷屆';
 // 卡片來源標籤(練習卡與背題卡共用):非官方來源都要標示,其餘(歷屆)無標籤
 const SRC_TAG = { 學習指引: '學習指引範例', 自製題: '本站自製・非官方', 延伸題: '延伸練習・非官方', ipasAI: 'ipasAI 開放教材・非官方' };
 const qCode = (q) => (q.code ? `<pre class="qcode"><code>${esc(q.code)}</code></pre>` : ''); // 程式判讀題的程式碼（ipasAI 題）
+// 題幹＋程式碼：題組小題（ipasAI「【題組：…】說明＋換行＋小題問句」）把程式碼插在說明與問句中間，其餘題目程式碼放題幹下方
+function qHead(q, cls = '') {
+  const c = cls ? ` class="${cls}"` : '', cut = q.code && q.question.startsWith('【題組') ? q.question.lastIndexOf('\n') : -1;
+  if (cut < 0) return `<h3${c}>${tx(q.question)}</h3>${qCode(q)}`;
+  return `<p class="qintro">${tx(q.question.slice(0, cut))}</p>${qCode(q)}<h3${c}>${tx(q.question.slice(cut + 1))}</h3>`;
+}
 const srcTag = (q) => SRC_TAG[q.source] ? ` <span class="src-tag">${SRC_TAG[q.source]}</span>` : '';
 // ---- 範圍選單 UI:題庫 → 級別 → 科目(三層,取代原本 31 個章節 checkbox)----
 // 練習頁、背題頁、快速做題共用同一份偏好:store.bank(單選) / store.lv(單選) / store.subs(多選,null=該層全選)。
@@ -607,8 +613,7 @@ function runPractice(pool, opts = {}) {
         <div class="row"><p class="qmeta muted"><b>${i + 1} / ${pool.length}</b>・${esc(q.subject)}${q.topic ? '・' + esc(q.topic) : ''}${srcTag(q)}</p>
           <button class="star ${p.starred ? 'on' : ''}" id="star" aria-pressed="${!!p.starred}">${p.starred ? ICO_STAR_ON + '已標記' : ICO_STAR + '標記'}</button></div>
         <div class="qbody">
-          <h3 class="qtext">${tx(q.question)}</h3>
-          ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+          ${qHead(q, 'qtext')}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
           <div id="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}"><span class="ot">${tx(o)}</span></button>`).join('')}</div>
         </div>
       </section>
@@ -701,8 +706,7 @@ function study() {
       `<div class="opt${k === q.answer ? ' correct' : ''}"><span class="ot">${tx(o)}</span></div>`).join('');
     return `<section class="card">
       <p class="qmeta muted">${meta}</p>
-      <h3>${tx(q.question)}</h3>
-      ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+      ${qHead(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
       <div class="study-opts">${opts}</div>
       ${showExp && q.explanation ? `<details class="study-exp" open><summary>解析</summary><div class="exp">${formatExp(q.explanation)}</div></details>` : ''}
       ${showExp ? knowHtml(q) : ''}
@@ -770,8 +774,7 @@ function runMock(pool, mins) {
       <section class="card qa-col">
         <div class="row"><p class="qmeta muted"><b>${i + 1} / ${pool.length}</b>・${esc(q.subject)}</p><span id="timer" class="timer">${fmt()}</span></div>
         <div class="qbody">
-          <h3 class="qtext">${tx(q.question)}</h3>
-          ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+          ${qHead(q, 'qtext')}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
         </div>
         <div class="qnav"><h3 class="sys">題號（已答 ${nDone} / ${pool.length}，點題號可跳題）</h3>
           <div class="qnav-g">${pool.map((_, n) => `<button class="qj${answers[n] !== null ? ' done' : ''}${n === i ? ' now' : ''}" data-n="${n}" aria-label="第 ${n + 1} 題${answers[n] !== null ? '，已作答' : ''}"${n === i ? ' aria-current="true"' : ''}>${n + 1}</button>`).join('')}</div></div>
@@ -845,8 +848,7 @@ function examReview(pool, answers) {
     const state = !done ? '未作答' : (ok ? '答對' : '答錯');
     return `<section class="card">
       <p class="qmeta muted">第 ${idx + 1} 題・<span class="${ok ? 'ok' : 'bad'}">${state}</span>${ok ? '' : `・正解：${ansLabel(q)}`}${srcTag(q)}</p>
-      <h3>${tx(q.question)}</h3>
-      ${qCode(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
+      ${qHead(q)}${q.image ? `<img class="qfig" src="${esc(q.image)}" alt="題目附圖" loading="lazy">` : ''}
       <div class="study-opts">${opts}</div>
       ${q.explanation ? `<details class="study-exp" open><summary>解析</summary><div class="exp">${formatExp(q.explanation)}</div></details>` : ''}
       ${knowHtml(q)}
@@ -1213,6 +1215,10 @@ async function boot() {
   if (!EARTH) try { const wp = await fj('world-pool.json'), KM = new Map(KNOW.map((n) => [n.id, n]));
     for (const [nid, qids] of Object.entries(wp)) { const n = KM.get(nid); if (n) for (const qid of qids) { if (!KBYQ.has(qid)) KBYQ.set(qid, []); KBYQ.get(qid).push(n); } }
   } catch { KBYQ.clear(); }
+  if (!EARTH) { // 題目自帶 note（ipasAI 題逐題指定的知識點，03_素材/ipasAI/link_knowledge.py 產生）
+    const KM = new Map(KNOW.map((n) => [n.id, n]));
+    for (const q of DATA.questions) if (q.note && !KBYQ.has(q.id)) KBYQ.set(q.id, [].concat(q.note).map((id) => KM.get(id)).filter(Boolean));
+  }
   if (!EARTH) try { EXAMINFO = await fj('exam-dates.json'); } catch { EXAMINFO = null; }
   if (DATA.meta?.note) { const n = $('#banner'); n.textContent = zhPunct(DATA.meta.note); n.hidden = false; }
   localStorage.setItem(STORE_KEY, JSON.stringify(store)); // 落地可能新生成的 syncCode(不動 updatedAt)
