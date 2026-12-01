@@ -626,3 +626,4 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
   .lk-term .d, .lk-term.on .lk-hint { visibility:hidden; } .lk-term.on .d { visibility:visible; }
   .lk-terms[style*="--cols"] .lk-term .d { line-height:1.5; }
 }
+.lk-goal { margin:0 0 14px; font-size:1.1em; line-height:1.6; } .lk-goal b { color:var(--y); }

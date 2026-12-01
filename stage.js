@@ -23,8 +23,9 @@ const THEME = { // 還沒有圖塊背景的區域：天空、地面兩色
   climate: ['#79a7e8', '#84c669'], disclose: ['#79a7e8', '#c0cbdc'], inventory: ['#99d8f8', '#84c669'], footprint: ['#79a7e8', '#4e974c'],
   energy: ['#8b9bb4', '#5a6988'], renew: ['#99d8f8', '#c6e58d'], carbon: ['#79a7e8', '#4e974c'], plain: ['#99d8f8', '#84c669'],
   forest: ['#79a7e8', '#4e974c'], valley: ['#99d8f8', '#479f4a'], fort: ['#8b9bb4', '#5a6988'], mount: ['#8b9bb4', '#52607c'],
-  sea: ['#79a7e8', '#79a7e8'], capital: ['#c0cbdc', '#eaa56c'], claude: ['#f28462', '#bd6c4a'],
+  sea: ['#79a7e8', '#79a7e8'], capital: ['#c0cbdc', '#eaa56c'], claude: ['#f28462', '#bd6c4a'], net: ['#79a7e8', '#c0cbdc'],
 };
+const ACTOR_OF = { net: 'fort' }; // 沒有自己人物圖的區域借用現有人物（協定燈塔島借守護城塞的守衛）
 const C = { ink: '#3f2631', navy: '#262b44', cream: '#ebeff8', gold: '#fdbe53', orange: '#e38628', green: '#84c669' };
 const PIX = new URL('./assets/pixel/', import.meta.url);
 const IMG = new Map();
@@ -143,7 +144,7 @@ export function makeStage(region, npcSprite, meSprite) {
     else g.drawImage(emoji(e), x, y);
   }
   function actor(who, x, talking, t, flip) {
-    const n = ACTORS[who === 'me' ? 'me' : region] ?? ACTORS.climate, f = talking ? 2 + (Math.floor(t / 160) % 2) : Math.floor(t / 600) % 2;
+    const n = ACTORS[who === 'me' ? 'me' : ACTOR_OF[region] || region] ?? ACTORS.climate, f = talking ? 2 + (Math.floor(t / 160) % 2) : Math.floor(t / 600) % 2;
     g.save(); if (flip) { g.translate(x * 2, 0); g.scale(-1, 1); }
     if (ok(actors)) g.drawImage(actors, f * T, n * T, T, T, x - 8, GROUND - T, T, T);
     else g.drawImage(who === 'me' ? meSprite : npcSprite, x - 8, GROUND - T, T, T);

@@ -9,10 +9,10 @@
 
 export const TW = 48, TH = 72, T = 16; // 48×72 格，每格 16×16 像素 → 768×1152
 const W = TW * T, H = TH * T, K = T >> 1, AW = W >> 1, AH = H >> 1, N = AW * AH; // 美術點 2×2 像素，每格 8×8 個美術點
-// 區域在地圖上的中心（格座標）。claude、arena 是外海獨立小島
+// 區域在地圖上的中心（格座標）。claude、arena、net 是外海獨立小島；k＝小島大小倍率（省略＝1）
 export const LAYOUT = { mount:{ sx:14, sy:10 }, sea:{ sx:35, sy:11 }, forest:{ sx:10, sy:27 }, valley:{ sx:37, sy:27 },
-  capital:{ sx:24, sy:39 }, fort:{ sx:11, sy:50 }, plain:{ sx:35, sy:51 }, claude:{ sx:9, sy:65 }, arena:{ sx:39, sy:66 } };
-const ISLES = ['claude', 'arena'];
+  capital:{ sx:24, sy:39 }, fort:{ sx:11, sy:50 }, plain:{ sx:35, sy:51 }, claude:{ sx:9, sy:65 }, arena:{ sx:39, sy:66 }, net:{ sx:24, sy:66, k:0.7 } };
+const ISLES = ['claude', 'arena', 'net'];
 const IDS = Object.keys(LAYOUT), MAIN = IDS.filter((k) => !ISLES.includes(k));
 const ROADS = [['mount','forest'],['mount','sea'],['forest','capital'],['valley','capital'],['sea','valley'],['capital','fort'],['capital','plain'],['fort','plain'],['forest','fort']];
 // 主島：幾個橢圓疊起來（格座標 cx, cy, rx, ry）
@@ -62,7 +62,7 @@ const OCC = new Uint8Array(N); // 已被道路、建物、水佔用（樹不長�
         const dd = Math.hypot(bx - L.sx, (by - L.sy) * 0.95) + (vn(bx / 5 + j * 13, by / 5 - j * 7) - 0.5) * 7 + (vn(bx * 0.7 + j * 5, by * 0.7) - 0.5) * 1.6;
         if (dd < best) { best = dd; BR[bi] = IDS.indexOf(rid); } }); }
       REG[i] = BR[bi]; }
-    ISLES.forEach((k, j) => { const L = LAYOUT[k]; if (Math.abs(tx - L.sx) < 9 && Math.abs(ty - L.sy) < 7 && Math.hypot((tx - L.sx) / 6.6, (ty - L.sy) / 4.7) + (fbm(tx + 50 + j * 30, ty) - 0.5) * 0.5 + (vn(tx * 1.5, ty * 1.5) - 0.5) * 0.08 < 1) REG[i] = IDS.indexOf(k); });
+    ISLES.forEach((k, j) => { const L = LAYOUT[k]; if (Math.abs(tx - L.sx) < 9 && Math.abs(ty - L.sy) < 7 && Math.hypot((tx - L.sx) / (6.6 * (L.k || 1)), (ty - L.sy) / (4.7 * (L.k || 1))) + (fbm(tx + 50 + j * 30, ty) - 0.5) * 0.5 + (vn(tx * 1.5, ty * 1.5) - 0.5) * 0.08 < 1) REG[i] = IDS.indexOf(k); });
     if (REG[i] < 0) continue;
     // 生成之海：潟湖，中心小島與幾塊沙洲以外都是淺水
     if (REG[i] === iSea && Math.hypot(tx - LAYOUT.sea.sx, ty - LAYOUT.sea.sy + 0.4) > 2.6 + vn(tx, ty) * 0.8 && fbm(tx * 2 + 9, ty * 2) < 0.66) WAT[i] = 2;
@@ -98,7 +98,7 @@ const R = {
   snow:['#8494ba','#a8b9d8','#cddbec','#e9f1f9','#ffffff'], gold:['#40603a','#5f8042','#88a24e','#b7c264','#e2da8a'],
   alp:['#28424a','#3a5c52','#52785a','#749466','#a2b482'], sand:['#a0805a','#c4a472','#dbc28a','#eed9a4','#faeec6'], isle:['#245a3e','#357a44','#4f9a4a','#7cba56','#b4d672'],
 };
-const TER = { plain:'meadow', forest:'wood', valley:'vale', fort:'moor', mount:'rock', sea:'isle', capital:'gold', claude:'isle', arena:'isle' };
+const TER = { plain:'meadow', forest:'wood', valley:'vale', fort:'moor', mount:'rock', sea:'isle', capital:'gold', claude:'isle', arena:'isle', net:'alp' };
 const OCN = ['#8ee0d0', '#5cc4c8', '#41a6c2', '#328bb3', '#2a72a0', '#225b8c', '#1b4878', '#163a64', '#122d52', '#0f2343'];
 const RIV = ['#235a86', '#2e71a0', '#4791b8', '#7cc0d4', '#c2eaea'];
 const S = { // 建物與物件色帶（暗→亮）
@@ -366,6 +366,21 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
     GROUND.push(() => { for (let k = 0; k < 6; k++) rect(x + 46 + k * 0, y - 6 + k * 4, 30, 3, k % 2 ? S.wd[3] : S.wd[2]); for (let k = 0; k < 3; k++) rect(x + 48 + k * 12, y + 18, 2, 4, S.wd[1]); });
     SET.claude.anim.push((f) => boat(x + 86, y + 10, f, S.cor[3]));
     put('claude', y + 20, () => lamp(x - 10, y + 20));
+  }
+  { // 協定燈塔島：岩座上的紅白燈塔（燈光左右輪流掃）＋木碼頭＋小船＋貨箱
+    const [x, y] = P0('net'); TOPY.net = y - 64;
+    occ(x - 24, y - 62, x + 24, y + 6);
+    put('net', y, () => { shadow(x + 6, y + 2, 18, 4); ell(x, y - 2, 17, 6, R.rock[1]); ell(x - 2, y - 3, 15, 5, R.rock[2]); ell(x - 6, y - 5, 6, 2, R.rock[3]);
+      for (let j = 0; j < 40; j++) { const hw = Math.round(7 - j / 16), yy = y - 6 - j, red = (j >> 3) & 1; rect(x - hw, yy, hw, 1, red ? RED : WH); rect(x, yy, hw + 1, 1, red ? '#8e2c28' : '#c8c2c8'); }
+      rect(x - 2, y - 13, 4, 7, S.wd[1]); px(x + 1, y - 10, GOLD); rect(x - 1, y - 30, 3, 3, BLK);
+      rect(x - 8, y - 48, 17, 2, S.st[1]); rect(x - 8, y - 49, 17, 1, S.st[3]); for (let i = -7; i <= 7; i += 3) rect(x + i, y - 52, 1, 3, S.st[1]);
+      rect(x - 4, y - 56, 9, 8, BLK); rect(x - 3, y - 55, 7, 6, WIN);
+      for (let j = 0; j < 5; j++) rect(x - j - 1, y - 61 + j, 2 * j + 3, 1, j < 2 ? S.rr[3] : S.rr[2]); rect(x, y - 64, 1, 3, BLK); });
+    SET.net.anim.push((f) => { const s = f % 4; rect(x - 3, y - 55, 7, 6, s % 2 ? WIN : WIN2); if (s % 2) return;
+      const d = s ? 1 : -1; for (let k = 0; k < 30; k++) { const hh = 1 + (k >> 3); rect(x + d * (5 + k), y - 52 - hh, 1, hh * 2 + 1, `rgba(255,236,170,${(0.55 - k * 0.016).toFixed(2)})`); } });
+    GROUND.push(() => { for (let k = 0; k < 4; k++) rect(x + 18 + k * 2, y + 6 + k * 4, 34, 3, k % 2 ? S.wd[3] : S.wd[2]); for (let k = 0; k < 3; k++) rect(x + 28 + k * 11, y + 22, 2, 4, S.wd[1]); });
+    [[-20, 8], [-16, 11]].forEach(([dx, dy], k) => put('net', y + dy, () => (k ? barrel(x + dx, y + dy) : crate(x + dx, y + dy))));
+    SET.net.anim.push((f) => boat(x + 64, y + 22, f + 1, '#d8e8f8'));
   }
   { // 演武島：圓形競技場＋旗＋火把＋帳篷
     const [x, y] = P0('arena'); TOPY.arena = y - 44;

@@ -588,6 +588,73 @@
      ]
     }
    ]
+  },
+  {
+   "id": "net",
+   "name": "協定燈塔島",
+   "domain": "網路協定基礎（搭配 Protocol Explorer 免費課）",
+   "cert": {
+    "name": "Protocol Explorer 免費課",
+    "url": "https://protocolexplorer.org/zh-Hant",
+    "all": "Protocol Explorer 首頁",
+    "tag": "免費・互動動畫",
+    "desc": "島上的知識點是本站依 RFC、MDN 等公開文件自己寫的中文重點。Protocol Explorer 用動畫一步步看封包怎麼走，只有 HTTP、HTTPS 兩課免費；其他課程需付費，本站不連。",
+    "groups": [
+     {
+      "t": "免費的兩課（繁體中文）",
+      "c": [
+       [
+        "HTTP 協定課程",
+        "https://protocolexplorer.org/zh-Hant?p=http",
+        "免費"
+       ],
+       [
+        "HTTPS 課程",
+        "https://protocolexplorer.org/zh-Hant?p=https",
+        "免費"
+       ]
+      ]
+     }
+    ]
+   },
+   "layers": [
+    {
+     "name": "外圍",
+     "tier": 1,
+     "req": [],
+     "notes": [
+      "net-01",
+      "net-02",
+      "net-03",
+      "net-04"
+     ]
+    },
+    {
+     "name": "內地",
+     "tier": 2,
+     "req": [
+      "net:0"
+     ],
+     "notes": [
+      "net-05",
+      "net-06",
+      "net-07",
+      "net-08"
+     ]
+    },
+    {
+     "name": "核心",
+     "tier": 3,
+     "req": [
+      "net:1"
+     ],
+     "notes": [
+      "net-09",
+      "net-10",
+      "net-11"
+     ]
+    }
+   ]
   }
  ]
 }

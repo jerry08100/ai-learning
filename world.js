@@ -176,7 +176,9 @@ function showMap() {
   if (PORT) { const P = MAP.tagPos(PORT.id), t = document.createElement('div'); t.className = 'tag' + (selId === PORT.id ? ' sel' : ''); t.dataset.id = PORT.id;
     t.style.left = P.left + '%'; t.style.top = P.top + '%'; t.textContent = PORT.name; t.setAttribute('aria-hidden', 'true'); wrap.appendChild(t); }
   document.querySelectorAll('.rlist button').forEach((b) => (b.onclick = () => openSheet(b.dataset.id)));
-  cv.onclick = (e) => { if (dragged) { dragged = false; return; } const id = MAP.regionAt(e.clientX, e.clientY); if (id && (id === PORT?.id || W.regions.some((r) => r.id === id))) openSheet(id); };
+  // 名稱標籤不接滑鼠事件，點在標籤上也算點那一區（小島標籤會超出陸地，驗收 2026-12-01 協定燈塔島）
+  const tagAt = (x, y) => [...wrap.querySelectorAll('.tag')].find((t) => { const b = t.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; })?.dataset.id;
+  cv.onclick = (e) => { if (dragged) { dragged = false; return; } const id = tagAt(e.clientX, e.clientY) || MAP.regionAt(e.clientX, e.clientY); if (id && (id === PORT?.id || W.regions.some((r) => r.id === id))) openSheet(id); };
   $('#go').onclick = () => { if (na) run(na); };
   $('#reset').onclick = () => { if (confirm(`確定清除${CFG.name}的全部進度？這個動作無法復原（不影響${CC === 'ai' ? '題庫練習的紀錄' : '另一國的進度'}）。`)) { ST.notes = {}; ST.passed = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
   drawMap();
@@ -219,14 +221,15 @@ function openSheet(id) {
 }
 function bindSheetX() { $('#sh-x').onclick = () => { selId = null; $('#sheet').classList.remove('on'); document.querySelectorAll('.tag, .rlist button').forEach((t) => t.classList.remove('sel')); }; }
 // 官方課程在 Claude Academy（academy.claude.com，舊站 Skilljar 2026-12 關閉）。本站只放連結、不抄課程內容；
+// 課程項目的第二格是 slug（接在 academy 網址後）或完整 https 網址；cert 可帶 tag／desc／all 換掉 Claude 專用文案（協定燈塔島用）。
 // 完成徽章由官方發放，本站無法代為登錄，所以不做打勾，進度看官方頁。
 function certHtml(r) {
   const c = r.cert, done = r.layers.every((_, i) => ST.passed[key(r, i)]);
-  const li = ([t, slug, dur]) => `<li><a href="https://academy.claude.com/courses/${esc(slug)}" target="_blank" rel="noopener">${esc(t)} ↗</a>${dur ? `<span class="muted">${esc(dur)}</span>` : ''}</li>`;
-  return `<div class="layer"><div class="ly-h"><span>${esc(c.name)}</span><span class="t ${done ? 't-pass' : 't-lock'}">${done ? '島上三層都通過了' : '免費・英文影片'}</span></div>
-    <div class="lc plain">島上的知識點是本站依官方文件自己寫的中文重點；完整課程、測驗與完成徽章在 Claude Academy（免費註冊）。${done ? '三層試煉都過了，可以去官方課程考測驗、領徽章。' : ''}
+  const li = ([t, slug, dur]) => `<li><a href="${/^https:/.test(slug) ? esc(slug) : `https://academy.claude.com/courses/${esc(slug)}`}" target="_blank" rel="noopener">${esc(t)} ↗</a>${dur ? `<span class="muted">${esc(dur)}</span>` : ''}</li>`;
+  return `<div class="layer"><div class="ly-h"><span>${esc(c.name)}</span><span class="t ${done ? 't-pass' : 't-lock'}">${done ? '島上三層都通過了' : esc(c.tag || '免費・英文影片')}</span></div>
+    <div class="lc plain">${c.desc ? esc(c.desc) : `島上的知識點是本站依官方文件自己寫的中文重點；完整課程、測驗與完成徽章在 Claude Academy（免費註冊）。${done ? '三層試煉都過了，可以去官方課程考測驗、領徽章。' : ''}`}
     ${(c.groups || []).map((g, i) => `<details class="courses"${i ? '' : ' open'}><summary>${esc(g.t)}</summary><ul>${g.c.map(li).join('')}</ul></details>`).join('')}
-    <a href="${esc(c.url)}" target="_blank" rel="noopener">全部課程目錄 ↗</a></div></div>`;
+    <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.all || '全部課程目錄')} ↗</a></div></div>`;
 }
 async function run(a) {
   ST.cur = a.r.id; save();
@@ -386,16 +389,14 @@ function lesson(r, i, id, plain = false) {
   if ((n.refs || []).length) blocks.push(`<div class="refs">出處：${n.refs.map((x) => x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${refT(x.t)}</a>` : refT(x.t)).join('、')}</div>`);
   let cards;
   if (LK) {
-    // 對話（小劇場）前先認識名詞：這段對話第一次用到、但台詞裡沒解釋的名詞，先插一張名詞小卡（使用者 2026-11-15）
+    // 每段對話（小劇場）前一定先放一張「這段要講什麼」：解說哪個重點＋這段會用到、前面還沒介紹過的名詞（使用者 2026-12-01；原本只在有沒解釋的名詞時才插，2026-11-15）
     const keys = (t) => [t, ...t.split(/[（）()／/]/)].map((x) => x.trim()).filter((x) => x.length >= 2);
     const said = new Set(); cards = [];
     for (const b of LK.blocks) {
       const txt = JSON.stringify(b);
       if (b.type === 'talk') {
-        const lines = b.lines.map((l) => l[1]);
-        const need = (n.terms || []).filter((x) => !said.has(x.t) && keys(x.t).some((k) => txt.includes(k))
-          && !keys(x.t).some((k) => lines.some((l) => { const p = l.indexOf(k); return p >= 0 && /^[」』）)]?\s*(就是|是指|是|指的是|指|意思是|叫做)/.test(l.slice(p + k.length, p + k.length + 6)); })));
-        if (need.length) cards.push({ kind: '先認識名詞', html: `<div class="lk-pre-terms"><p class="lk-small lk-pre-hd">下面的對話會用到這幾個詞，先看一下：</p><dl>${need.map((x) => `<div><dt>${tx(x.t)}</dt><dd>${tx(x.d)}</dd></div>`).join('')}</dl></div>` });
+        const need = (n.terms || []).filter((x) => !said.has(x.t) && keys(x.t).some((k) => txt.includes(k)));
+        cards.push({ kind: '這段要講', html: `<div class="lk-pre-terms"><p class="lk-goal">🎬 這段對話要講：<b>${tx(b.goal || b.title || n.title)}</b></p>${need.length ? `<p class="lk-small lk-pre-hd">會用到這幾個詞，先看一下：</p><dl>${need.map((x) => `<div><dt>${tx(x.t)}</dt><dd>${tx(x.d)}</dd></div>`).join('')}</dl>` : ''}</div>` });
       }
       (n.terms || []).forEach((x) => { if (keys(x.t).some((k) => txt.includes(k))) said.add(x.t); });
       cards.push({ kind: KIND[b.type], blk: b });
@@ -530,16 +531,18 @@ const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.en
       poolReady = getJSON('earth-quiz.json').then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); });
       return showMap();
     }
-    const [w, k, cn] = await Promise.all([getJSON('world.json'), getJSON('knowledge.json'), getJSON('claude-notes.json').catch(() => null)]);
+    const [w, k, cn, nn] = await Promise.all([getJSON('world.json'), getJSON('knowledge.json'), getJSON('claude-notes.json').catch(() => null), getJSON('net-notes.json').catch(() => null)]);
     W = w; KN = new Map(k.notes.map((n) => [n.id, n]));
     await loadLS('ai-lessons.json');
     // Claude 工坊島：知識點與題目放獨立檔，不混進 iPAS 題庫；題目直接用 note 欄位對到知識點
     if (cn) cn.forEach((n) => KN.set(n.id, n)); else W.regions = W.regions.filter((x) => x.id !== 'claude');
+    if (nn) nn.forEach((n) => KN.set(n.id, n)); else W.regions = W.regions.filter((x) => x.id !== 'net'); // 協定燈塔島：同 claude 做法
     // 小檢查與試煉題優先用 world-pool.json（逐題人工判斷過「考的就是這則」的對應表），沒有才退回關鍵字自動配對
-    poolReady = Promise.all([getJSON('questions.json'), cn ? getJSON('claude-quiz.json') : [], getJSON('world-pool.json').catch(() => null)]).then(([q, cq, wp]) => {
+    poolReady = Promise.all([getJSON('questions.json'), cn ? getJSON('claude-quiz.json') : [], getJSON('world-pool.json').catch(() => null), nn ? getJSON('net-quiz.json') : []]).then(([q, cq, wp, nq]) => {
       if (wp) { const QM = new Map(q.questions.map((x) => [x.id, x])); POOL = new Map(k.notes.map((n) => [n.id, (wp[n.id] || []).map((id) => QM.get(id)).filter(Boolean)])); }
       else POOL = buildPool(k.notes, q.questions);
       if (cn) { cn.forEach((n) => POOL.set(n.id, [])); cq.forEach((x) => POOL.get(x.note)?.push(x)); }
+      if (nn) { nn.forEach((n) => POOL.set(n.id, [])); nq.forEach((x) => POOL.get(x.note)?.push(x)); }
     });
     showMap();
   } catch (e) { $('#view').innerHTML = `<p class="center" style="margin-top:40px">載入失敗：${esc(e.message)}，請重新整理。</p>`; }
