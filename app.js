@@ -225,7 +225,7 @@ async function ensureFreshCode() {
 // ---- helpers ----
 const subjects = () => [...new Set(DATA.questions.map((q) => q.subject))];
 const OFFICIAL_SRC = isOfficial; // 非官方題不出現在模擬考試卷清單（來源清單在 core.js UNOFFICIAL）
-const papers = () => [...new Set(DATA.questions.filter(OFFICIAL_SRC).map((q) => `${q.level}｜${q.round}｜${q.subject}`))];
+const papers = () => [...new Set(DATA.questions.filter((q) => OFFICIAL_SRC(q) && (!store.exam || q.level === store.exam)).map((q) => `${q.level}｜${q.round}｜${q.subject}`))];
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 // 顯示層：英文詞（Human-over-the-loop、Low-code…）不在連字號斷行；不改資料
 const nb = (h) => h.replace(/(?<![\w-])[A-Za-z][A-Za-z0-9]*(?:-[A-Za-z0-9]+)+(?![\w-])/g, (m) => (m.length <= 28 ? `<span class="nw">${m}</span>` : m));
@@ -486,8 +486,8 @@ const curSubs = () => resolveSubs(DATA.questions, curBank(), curLv(), store.subs
 const rangePool = () => rangeQuestions(DATA.questions, { bank: store.bank, lv: store.lv, subs: store.subs });
 function rangePickerHtml() {
   const bank = curBank(), lv = curLv(), subs = curSubs();
-  const banks = BANKS.filter((b) => b.key === bank.key || (DATA.questions.some((q) => b.test(q)) && !(EARTH && b.key === '歷屆'))).map((b) => // 只列有題目的題庫；永續國官方題只有公告試題，「只練歷屆」跟官方題重複就不列
-    `<option value="${esc(b.key)}"${b.key === bank.key ? ' selected' : ''}>${esc(EARTH && b.key === 'official' ? '官方題（115 年公告試題）' : b.label)} ${DATA.questions.filter((q) => b.test(q)).length} 題</option>`).join('');
+  const banks = BANKS.filter((b) => b.key === bank.key || (DATA.questions.some((q) => b.test(q) && (!store.exam || q.level === store.exam)) && !(EARTH && b.key === '歷屆'))).map((b) => // 只列有題目的題庫；永續國官方題只有公告試題，「只練歷屆」跟官方題重複就不列
+    `<option value="${esc(b.key)}"${b.key === bank.key ? ' selected' : ''}>${esc(EARTH && b.key === 'official' ? '官方題（115 年公告試題）' : b.label)} ${countIn(DATA.questions, b, store.exam || 'all')} 題</option>`).join('');
   const lvs = LEVELS.map(([k, label]) => {
     const n = countIn(DATA.questions, bank, k);
     return `<button type="button" class="chip lv${k === lv ? ' on' : ''}" data-lv="${esc(k)}"${n ? '' : ' disabled'}>${label} <b>${n}</b></button>`;
@@ -496,7 +496,7 @@ function rangePickerHtml() {
     `<button type="button" class="chip sub${subs.has(s.subject) ? ' on' : ''}" data-sub="${esc(s.subject)}">${esc(s.subject).replace('規劃管理', '規劃管理<wbr>')} <b>${s.count}</b></button>`).join('');
   return `<div class="pick-grid">
     <label class="pk"><span class="pick-lb">題庫</span><select id="bank-sel">${banks}</select></label>
-    <div class="pk"><span class="pick-lb">級別</span><div class="chip-row">${lvs}</div></div>
+    ${store.exam ? '' : `<div class="pk"><span class="pick-lb">級別</span><div class="chip-row">${lvs}</div></div>`}
     <div class="pk wide"><span class="pick-lb">科目<span class="muted">（可多選，至少留一個）</span></span><div class="chip-row">${ss}</div></div>
     </div>`;
 }
@@ -519,7 +519,37 @@ function wireRangePicker(onChange) {
   }));
 }
 
+// ---- 選考試：進島先選證照再開考（使用者 2026-12-01「他要可以選擇哪一個考試」）----
+// 一張證照＝一個級別；選了之後練習／背題／快速做題／模擬考都只出這張證照的題，級別列收起來。統計與錯題本不分考試。
+// ponytail: 兩國各只有 iPAS 初／中級的公開試題；之後有別張證照的公開題，在 EXAMS 加一列並讓題目帶得出對應欄位
+const EXAMS = EARTH
+  ? [['初級', 'iPAS 淨零碳規劃管理師・初級'], ['中級', 'iPAS 淨零碳規劃管理師・中級']]
+  : [['初級', 'iPAS AI 應用規劃師・初級'], ['中級', 'iPAS AI 應用規劃師・中級']];
+const examName = () => (EXAMS.find(([k]) => k === store.exam) || [])[1] || '';
+const examBar = () => `<p class="exam-bar">目前考試：<b>${esc(examName())}</b> <button type="button" class="linkish" data-exam-x>換考試</button></p>`;
+function wireExamBar() { view.querySelectorAll('[data-exam-x]').forEach((b) => (b.onclick = examPick)); }
+function drawTitle() {
+  $('#title').innerHTML = `<span class="t-main">${EARTH ? '淨零碳演武島' : 'AI 演武島'}</span><span class="t-sub">${esc(examName() || (EARTH ? 'iPAS 淨零碳規劃管理師模擬考' : 'iPAS AI 應用規劃師模擬考'))}</span>`;
+}
+function setExam(k) {
+  store.exam = k; store.lv = k; store.subs = null;
+  if (!countIn(DATA.questions, curBank(), k)) store.bank = 'official'; // 原題庫沒這級（例：ipasAI 只有中級）就回官方題
+  save(); drawTitle();
+}
+function examPick() {
+  setNav('');
+  view.innerHTML = `<section class="card exam-pick">
+    <div class="ttl"><h2>選考試</h2><p class="muted">先選你要準備的證照。練習、背題、模擬考都只出這張證照的題目，之後隨時可以換。</p></div>
+    <div class="exam-grid">${EXAMS.map(([k, name]) => {
+      const off = DATA.questions.filter((q) => q.level === k && OFFICIAL_SRC(q)), all = DATA.questions.filter((q) => q.level === k).length;
+      return `<button type="button" class="exam-card${k === store.exam ? ' on' : ''}" data-exam="${esc(k)}"><b>${esc(name)}</b>
+        <span>官方題 ${off.length} 題・歷屆 ${new Set(off.filter((q) => srcOf(q) === '歷屆').map((q) => q.round)).size} 次考試</span><span class="muted">含練習題共 ${all} 題</span></button>`;
+    }).join('')}</div></section>`;
+  view.querySelectorAll('[data-exam]').forEach((b) => (b.onclick = () => { setExam(b.dataset.exam); home(); }));
+}
+
 function home() {
+  if (!store.exam) return examPick();
   setNav('home');
   // 首頁不再顯示每日戰績條與今日挑戰;數據照常累計,要看去「統計」頁
   const quickCard = `
@@ -535,11 +565,11 @@ function home() {
       <h3>${esc(cc.title)}</h3>
       <p class="cc-body">${esc(cc.body)}</p>
     </section>` : '';
-  const nImg = DATA.questions.filter((q) => q.image).length;
+  const imgQ = () => DATA.questions.filter((q) => q.image && (!store.exam || q.level === store.exam)), nImg = imgQ().length;
   view.innerHTML = `<div class="home-grid">
     <div class="col">${quickCard}${conceptCard}</div>
     <div class="col"><section class="card practice">
-      <div><div class="ttl"><h2>練習模式</h2><p class="muted">即時看答案與解析。先挑題庫，再挑級別跟科目。</p></div>
+      <div>${examBar()}<div class="ttl"><h2>練習模式</h2><p class="muted">即時看答案與解析。先挑題庫，再挑科目。</p></div>
       <div id="range-picker">${rangePickerHtml()}</div></div>
       <div class="form-row">
         <label><span>關鍵字（選填）</span>
@@ -577,6 +607,7 @@ function home() {
   const pickPool = () => rangePool().filter(matchKw);
   const updateSum = () => { $('#range-sum').textContent = `目前範圍共 ${pickPool().length} 題`; };
   wireRangePicker(updateSum); // 題庫/級別/科目改動 → 存 store + 更新題數
+  wireExamBar();
   $('#pr-kw').oninput = updateSum;
   $('#pr-start').onclick = () => {
     const count = +$('#pr-count').value;
@@ -584,7 +615,7 @@ function home() {
     if (count) pool = pool.slice(0, count);
     runPractice(pool);
   };
-  if ($('#pr-images')) $('#pr-images').onclick = () => runPractice(shuffle(DATA.questions.filter((q) => q.image)));
+  if ($('#pr-images')) $('#pr-images').onclick = () => runPractice(shuffle(imgQ()));
   // 快速做題:跳過下面所有選項,直接用目前範圍偏好智慧複習挑 QUICK_N 題
   $('#quick-start').onclick = () => runPractice(smartSort(rangePool()).slice(0, QUICK_N));
   updateSum();
@@ -739,13 +770,14 @@ function mockSetup() {
   const lim = DATA.meta.defaultTimeLimitMin || 60;
   view.innerHTML = `
     <section class="card">
-      <div class="ttl"><h2>模擬考模式</h2><p class="muted">整份計時作答，交卷前不顯示答案。練臨場與時間分配。</p></div>
+      ${examBar()}<div class="ttl"><h2>模擬考模式</h2><p class="muted">整份計時作答，交卷前不顯示答案。練臨場與時間分配。</p></div>
       <div class="mk-row">
         <label><span>試卷</span><select id="mk-paper">${opts}</select></label>
         <label><span>時間（分鐘）</span><input id="mk-min" type="number" value="${lim}" min="1"></label>
         <button class="primary" id="mk-start">開始模擬考</button>
       </div>
     </section>`;
+  wireExamBar();
   $('#mk-start').onclick = () => {
     const paper = $('#mk-paper').value;
     const mins = +$('#mk-min').value || lim;
@@ -1197,7 +1229,7 @@ async function boot() {
   };
   const ix = document.getElementById('install-x');
   if (ix) ix.onclick = dismissInstallBar;
-  $('#title').innerHTML = `<span class="t-main">${EARTH ? '淨零碳演武島' : 'AI 演武島'}</span><span class="t-sub">${EARTH ? 'iPAS 淨零碳規劃管理師模擬考' : 'iPAS AI 應用規劃師模擬考'}</span>`;
+  drawTitle();
   // 資料載入：先顯示「讀取中」；每個請求 8 秒逾時、自動重試一次；仍失敗顯示訊息與「重新載入」
   for (;;) {
     view.innerHTML = '<section class="card" role="status"><p class="sys">讀取題庫中…</p></section>';
@@ -1224,6 +1256,8 @@ async function boot() {
   localStorage.setItem(STORE_KEY, JSON.stringify(store)); // 落地可能新生成的 syncCode(不動 updatedAt)
   await ensureFreshCode(); // 全新自動碼先查重(要在 pull 之前,否則撞碼會拉到陌生人的進度)
   if (SYNC_URL) await pullSync(); // 開啟先拉雲端，單人多裝置就不會互蓋
+  if (store.exam && store.lv !== store.exam) { store.lv = store.exam; store.subs = null; } // 雲端拉回來的級別跟考試對不上就對齊
+  drawTitle();
   document.addEventListener('visibilitychange', () => { if (document.hidden) pushSync({ keepalive: true }); }); // checkpoint:切走/關頁前 flush
   home();
 }

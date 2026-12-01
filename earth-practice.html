@@ -175,6 +175,14 @@
   .opt:disabled { cursor:default; }
   .qcode { margin:10px 0; padding:12px 14px; background:#0b0e22; border:1px solid var(--gold-d); color:var(--w); font:calc(15px * var(--s))/1.55 ui-monospace,Consolas,monospace; white-space:pre; overflow-x:auto; flex:none; tab-size:4; }
   .qfig { max-width:100%; max-height:42dvh; border:2px solid var(--gold); margin:10px 0; display:block; object-fit:contain; background:#fff; flex:none; }
+  /* 選考試（演武島進島先選證照） */
+  .exam-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:var(--gap, 14px); margin-top:12px; }
+  .card button.exam-card { display:flex; flex-direction:column; gap:6px; text-align:left; padding:18px 20px; background:var(--panel, #1a1d3a); border:2px solid var(--gold-d); color:var(--w); font:inherit; cursor:pointer; height:auto; min-height:0; white-space:normal; line-height:1.5; }
+  .exam-card b { font-size:1.15em; color:var(--gold); }
+  .card button.exam-card:hover, .card button.exam-card:focus-visible, .card button.exam-card.on { border-color:var(--gold); }
+  .exam-bar { margin:0 0 8px; color:var(--muted); }
+  .exam-bar b { color:var(--w); }
+  .card button.linkish { background:none; box-shadow:none; border:0; min-height:0; margin:0; padding:0 4px; color:var(--gold); text-decoration:underline; font:inherit; cursor:pointer; }
 
   /* ---- 作答畫面：題目＋選項 │ 解析（寬螢幕左右並排、等高撐滿、各欄內捲） ---- */
   .qa { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:var(--gap); align-items:stretch; margin:0; width:100%; }
@@ -454,7 +462,7 @@
     <p id="banner">題目為 iPAS 淨零碳規劃管理師官方公告試題（答案皆官方）與少量本站自製題；解析為本站自寫，僅供參考。</p>
     <p>本站修改自 yazelin/ipas-ai-quiz（MIT）</p>
   </footer>
-  <script type="module" src="app.js?v=121"></script>
+  <script type="module" src="app.js?v=122"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

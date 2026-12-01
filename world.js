@@ -218,13 +218,15 @@ function openSheet(id) {
   $('#sheet').classList.add('on');
 }
 function bindSheetX() { $('#sh-x').onclick = () => { selId = null; $('#sheet').classList.remove('on'); document.querySelectorAll('.tag, .rlist button').forEach((t) => t.classList.remove('sel')); }; }
-// 官方證書由 Anthropic 在 Skilljar 發放，本站無法代為登錄完成狀態，只能帶使用者過去
+// 官方課程在 Claude Academy（academy.claude.com，舊站 Skilljar 2026-12 關閉）。本站只放連結、不抄課程內容；
+// 完成徽章由官方發放，本站無法代為登錄，所以不做打勾，進度看官方頁。
 function certHtml(r) {
-  const done = r.layers.every((_, i) => ST.passed[key(r, i)]);
-  return `<div class="layer"><div class="ly-h"><span>官方證書</span><span class="t ${done ? 't-pass' : 't-lock'}">${done ? '可以領取' : '三層都通過後解鎖'}</span></div>
-    <div class="lc plain">${done
-      ? `你已經走完 ${esc(r.name)}。證書由 Anthropic 在 Skilljar 發放，本站沒辦法替你登錄完成，請到官方課程頁註冊（免費）、完成「${esc(r.cert.name)}」並通過課程測驗。<br><a href="${esc(r.cert.url)}" target="_blank" rel="noopener">前往 ${esc(r.cert.name)} 官方課程</a>`
-      : `這座島對應 Anthropic 官方的「${esc(r.cert.name)}」課程。三層試煉都通過後，這裡會帶你去官方課程頁考測驗、領證書。`}</div></div>`;
+  const c = r.cert, done = r.layers.every((_, i) => ST.passed[key(r, i)]);
+  const li = ([t, slug, dur]) => `<li><a href="https://academy.claude.com/courses/${esc(slug)}" target="_blank" rel="noopener">${esc(t)} ↗</a>${dur ? `<span class="muted">${esc(dur)}</span>` : ''}</li>`;
+  return `<div class="layer"><div class="ly-h"><span>${esc(c.name)}</span><span class="t ${done ? 't-pass' : 't-lock'}">${done ? '島上三層都通過了' : '免費・英文影片'}</span></div>
+    <div class="lc plain">島上的知識點是本站依官方文件自己寫的中文重點；完整課程、測驗與完成徽章在 Claude Academy（免費註冊）。${done ? '三層試煉都過了，可以去官方課程考測驗、領徽章。' : ''}
+    ${(c.groups || []).map((g, i) => `<details class="courses"${i ? '' : ' open'}><summary>${esc(g.t)}</summary><ul>${g.c.map(li).join('')}</ul></details>`).join('')}
+    <a href="${esc(c.url)}" target="_blank" rel="noopener">全部課程目錄 ↗</a></div></div>`;
 }
 async function run(a) {
   ST.cur = a.r.id; save();

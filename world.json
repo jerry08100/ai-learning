@@ -448,10 +448,97 @@
   {
    "id": "claude",
    "name": "Claude 工坊島",
-   "domain": "Claude Code（對應官方 Claude Code 101 課程）",
+   "domain": "Claude Code 與 Claude 平台（對應 Claude Academy 官方課程）",
    "cert": {
-    "name": "Claude Code 101",
-    "url": "https://anthropic.skilljar.com/claude-code-101"
+    "name": "Claude Academy 官方課程",
+    "url": "https://academy.claude.com/courses",
+    "groups": [
+     {
+      "t": "對應 Claude 認證架構師（CCAR-F）範圍，先上這些",
+      "c": [
+       [
+        "Claude Code 101",
+        "claude-code-101",
+        "1.5 小時"
+       ],
+       [
+        "Claude Code in Action",
+        "claude-code-in-action",
+        "1 小時"
+       ],
+       [
+        "Claude Platform 101",
+        "claude-platform-101",
+        "1.5 小時"
+       ],
+       [
+        "Building with the Claude API",
+        "building-with-the-claude-api",
+        "9 小時"
+       ],
+       [
+        "Tool use with the Messages API",
+        "tool-use-with-the-messages-api",
+        "1.5 小時"
+       ],
+       [
+        "Introduction to evals",
+        "introduction-to-evals",
+        "1 小時"
+       ],
+       [
+        "Introduction to Model Context Protocol",
+        "introduction-to-model-context-protocol",
+        "1 小時"
+       ],
+       [
+        "MCP: Advanced topics",
+        "model-context-protocol-advanced-topics",
+        "1.5 小時"
+       ],
+       [
+        "Introduction to subagents",
+        "introduction-to-subagents",
+        "45 分鐘"
+       ],
+       [
+        "Introduction to agent skills",
+        "introduction-to-agent-skills",
+        "1 小時"
+       ]
+      ]
+     },
+     {
+      "t": "基礎與觀念",
+      "c": [
+       [
+        "Claude 101",
+        "claude-101",
+        ""
+       ],
+       [
+        "AI Fluency: Framework and foundations",
+        "ai-fluency-framework-foundations",
+        ""
+       ],
+       [
+        "AI capabilities and limitations",
+        "ai-capabilities-and-limitations",
+        ""
+       ],
+       [
+        "Building effective human-agent teams",
+        "building-effective-human-agent-teams",
+        ""
+       ],
+       [
+        "The AI-native SDLC playbook",
+        "ai-native-sdlc-playbook",
+        ""
+       ]
+      ]
+     }
+    ]
    },
    "layers": [
     {
@@ -462,7 +549,8 @@
       "cc-01",
       "cc-03",
       "cc-02",
-      "cc-04"
+      "cc-04",
+      "cc-15"
      ]
     },
     {
@@ -475,7 +563,10 @@
       "cc-05",
       "cc-06",
       "cc-10",
-      "cc-07"
+      "cc-07",
+      "cc-16",
+      "cc-17",
+      "cc-18"
      ]
     },
     {
@@ -490,7 +581,10 @@
       "cc-08",
       "cc-13",
       "cc-12",
-      "cc-14"
+      "cc-14",
+      "cc-19",
+      "cc-20",
+      "cc-21"
      ]
     }
    ]

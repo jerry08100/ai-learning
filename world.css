@@ -100,6 +100,12 @@ canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; 
 .t-pass { background:var(--g); color:var(--k); } .t-learn { background:var(--y); color:var(--k); } .t-lock { background:var(--dgr); color:var(--w); }
 .lc { font-size:15px; color:var(--o); padding:8px 10px 0; }
 .lc.plain { color:var(--w); padding:10px; line-height:1.7; }
+/* Claude 工坊島：Academy 官方課程清單 */
+.courses { margin:8px 0; }
+.courses summary { cursor:pointer; color:var(--gold); }
+.courses ul { margin:4px 0 0; padding-left:1.2em; }
+.courses li { margin:2px 0; }
+.courses li .muted { margin-left:.5em; font-size:.85em; color:var(--muted); }
 ul.pts { list-style:none; margin:0; padding:2px 0; }
 ul.pts li { display:flex; gap:10px; align-items:center; min-height:46px; padding:8px 10px; font-size:17px; line-height:1.4; cursor:pointer; }
 ul.pts li + li { border-top:1px dashed var(--sl); }
