@@ -627,3 +627,4 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
   .lk-terms[style*="--cols"] .lk-term .d { line-height:1.5; }
 }
 .lk-goal { margin:0 0 14px; font-size:1.1em; line-height:1.6; } .lk-goal b { color:var(--y); }
+.lk-bin { min-width:0; } .lk-bin .lk-chip { width:100%; max-width:100%; box-sizing:border-box; } .lk-bin .lk-chip .nw { white-space:normal; } /* 放進籃子的卡不准比籃子寬（使用者 2026-12-01 截圖：網址撐破籃子） */
