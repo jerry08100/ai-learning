@@ -5,7 +5,9 @@
 // 每幀只疊開放區的動畫物件（風機、燈塔光束、蒸氣、船、白鷺、浪花）與勇者、驚嘆號。柔光、光暈、景深由 fx.js 疊在上面。
 // ponytail: 繪圖引擎與 world-map.js 重複一份；兩張地圖的地形與聚落完全不同，共用引擎等第三國出現再抽
 
+import { lightPass } from './map-light.js';
 export const TW = 48, TH = 72, T = 16; // 48×72 格，每格 16×16 像素 → 768×1152
+const CLOUDSH = [[250, 280, 150, 90], [560, 520, 160, 95], [200, 860, 150, 85], [470, 1010, 120, 70]]; // 雲影（像素 x, y, rx, ry）
 const W = TW * T, H = TH * T, K = T >> 1, AW = W >> 1, AH = H >> 1, N = AW * AH; // 美術點 2×2 像素，每格 8×8 個美術點
 export const LAYOUT = { renew:{ sx:22, sy:10 }, inventory:{ sx:11, sy:23 }, disclose:{ sx:36, sy:22 }, climate:{ sx:24, sy:35 },
   footprint:{ sx:10, sy:46 }, energy:{ sx:35, sy:44 }, carbon:{ sx:20, sy:57 }, arena:{ sx:39, sy:64 } };
@@ -125,7 +127,7 @@ const shadow = (cx, cy, rx, ry) => ell(cx, cy, rx, ry, SH);
 function blob(cx, cy, r, P, seed = 0) {
   cx = Math.round(cx); cy = Math.round(cy);
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y); if (d > r + 0.3) continue;
-    const l = (x + y * 1.2) / (r * 1.6) + (vn((cx + x + seed) / 2.2, (cy + y) / 2.2) - 0.5) * 0.7;
+    const l = (x + y * 1.2) / (r * 1.6) + (vn((cx + x + seed) / 2.2, (cy + y) / 2.2) - 0.5) * 0.7 + (BAY[((cy + y) & 3) * 4 + ((cx + x) & 3)] - 0.5) * 0.28; // 抖色讓明暗交界柔和
     const k = d > r - 1.1 && l > 0.15 ? 0 : l > 0.45 ? 1 : l > -0.05 ? 2 : l > -0.5 ? 3 : 4;
     g.fillStyle = P[k]; g.fillRect(cx + x, cy + y, 1, 1); }
 }
@@ -140,11 +142,16 @@ function house(x, y, w = 20, h = 9, roof = S.rr, wall = S.pl, o = {}) {
   const L = Math.round(x - w / 2), rh = o.rh || Math.round(w * 0.45), top = y - h - rh;
   shadow(x + 6, y + 1, w / 2 + 5, 3); rect(L + w, top + 4, 4, y - top - 3, SH);
   rect(L, y - h, w, h, wall[2]); rect(L + w - 3, y - h, 3, h, wall[1]); rect(L, y - 1, w, 1, wall[0]); rect(L, y - h, w, 1, wall[0]);
-  for (let wx = L + 3; wx < L + w - 5; wx += 6) if (Math.abs(wx + 1 - x) > 3) { rect(wx, y - h + 3, 3, 3, o.dark ? '#2a3046' : WIN); px(wx, y - h + 3, o.dark ? '#4a5876' : WIN2); }
-  rect(x - 1, y - 6, 3, 6, S.wd[1]); px(x, y - 6, S.wd[3]);
+  // 美術升級第 2 階段：屋簷下陰影帶、木骨柱、牆腳石台、窗框＋窗台、門前台階、屋瓦接縫、屋脊壓條（同 world-map.js）
+  rect(L, y - h + 1, w, 1, wall[1]); rect(L, y - 3, w - 3, 1, wall[1]); rect(L, y - 2, w - 3, 1, S.st[2]);
+  for (let i = L + 1; i < L + w - 3; i += 7) rect(i, y - h + 2, 1, h - 4, wall[1]);
+  for (let wx = L + 3; wx < L + w - 5; wx += 6) if (Math.abs(wx + 1 - x) > 3) { rect(wx - 1, y - h + 2, 5, 5, wall[0]); rect(wx, y - h + 3, 3, 3, o.dark ? '#2a3046' : WIN); px(wx, y - h + 3, o.dark ? '#4a5876' : WIN2); px(wx + 1, y - h + 4, o.dark ? '#2a3046' : '#f0b860'); rect(wx - 1, y - h + 7, 5, 1, wall[3]); }
+  rect(x - 1, y - 6, 3, 6, S.wd[1]); px(x, y - 6, S.wd[3]); px(x + 1, y - 3, GOLD); rect(x - 2, y, 5, 1, S.st[2]);
   for (let j = 0; j < rh; j++) { const ins = Math.max(0, 2 - j), ww = w + 4 - ins * 2, xl = L - 2 + ins;
     rect(xl, top + j, ww, 1, j === 0 ? roof[4] : j === rh - 1 ? roof[0] : j % 3 === 0 ? roof[1] : roof[2]);
-    if (j > 0 && j < rh - 1) { rect(xl, top + j, 3, 1, roof[3]); rect(xl + ww - 3, top + j, 3, 1, roof[1]); } }
+    if (j > 0 && j < rh - 1) { rect(xl, top + j, 3, 1, roof[3]); rect(xl + ww - 3, top + j, 3, 1, roof[1]);
+      if (j % 3) for (let i = xl + 4 + (j % 2) * 2; i < xl + ww - 4; i += 4) px(i, top + j, roof[1]); } }
+  rect(L - 2, top, w + 4, 1, roof[4]); for (let i = L; i < L + w; i += 5) px(i, top - 1, roof[3]);
   if (o.chim) { rect(L + w - 6, top - 3, 3, 6, S.st[2]); rect(L + w - 4, top - 3, 1, 6, S.st[1]); }
   return top;
 }
@@ -190,6 +197,15 @@ function pylon(x, y) { shadow(x + 4, y + 1, 5, 1); line(x - 4, y, x, y - 30, '#5
 const P0 = (id) => [ax0(id), ay0(id)];
 const SET = {}, TOPY = {};
 const put = (id, y, d, fp) => { SET[id].st.push({ y, d }); if (fp) occ(...fp); };
+// 主地標圖（美術升級第 2 階段，同 world-map.js）：assets/map/lm-<區>.webp，圖底部中央對齊 (x, y)；載不到就回 false，退回程式畫的舊地標
+const LMI = {};
+await Promise.all(IDS.map((id) => new Promise((ok) => { const im = new Image(); im.onload = () => { LMI[id] = im; ok(); }; im.onerror = ok; im.src = new URL(`assets/map/lm-${id}.webp`, import.meta.url).href; })));
+function landmark(id, x, y) { const im = LMI[id]; if (!im) return false; const L = Math.round(x - im.width / 2), top = y - im.height;
+  put(id, y, () => g.drawImage(im, L, top), [L + 8, top + Math.round(im.height * 0.35), L + im.width - 8, y]); TOPY[id] = top + 6; LMR.push([im, L, top]); return true; }
+// 地標圖蓋住的美術點（建靜態層時算一次）：每幀畫在最上層的浪花、河面閃光避開這些點，免得壓到圖上（12-05 揭露海港貨櫃上冒浪花）
+const LMR = []; let LMK = null;
+function lmMask() { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); LMR.forEach(([im, L, T]) => x.drawImage(im, L, T));
+  const d = x.getImageData(0, 0, W, H).data, m = new Uint8Array(N); for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) if (d[(y * W + X) * 4 + 3] > 20) m[(y >> 1) * AW + (X >> 1)] = 1; return m; }
 function occ(x0, y0, x1, y1) { for (let y = Math.max(0, y0 >> 1); y <= Math.min(AH - 1, y1 >> 1); y++) for (let x = Math.max(0, x0 >> 1); x <= Math.min(AW - 1, x1 >> 1); x++) OCC[y * AW + x] = 1; }
 // 只准畫在陸地上的地面物件（梯田、農田、廠區地坪）：先畫到暫存畫布，再用陸地遮罩裁掉海上的部分（使用者 2026-11-15 回報梯田超出海岸線）
 let LANDMASK = null;
@@ -208,6 +224,7 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
       for (let j = -42; j <= 36; j += 4) for (let i = -88; i <= 88; i += 6) { const xx = x + i + ((j >> 2) & 1) * 3, yy = y - 6 + j; if (((i / 90) ** 2 + (j / 44) ** 2) < 0.95) { rect(xx, yy, 5, 3, hash(xx, yy) > 0.5 ? '#d0c4a6' : '#b2a488'); px(xx, yy, '#e2d8bc'); } }
       ell(x, y + 16, 10, 4, '#7c7060'); ell(x, y + 15, 8, 3, '#4a98b8'); px(x - 3, y + 14, '#c8f0f4'); });
     occ(x - 92, y - 52, x + 92, y + 40);
+    if (!landmark('climate', x, y + 14)) {
     put('climate', y, () => { // 議事堂：基座階梯＋列柱＋山牆＋圓頂
       shadow(x + 12, y + 2, 52, 5); for (let j = 0; j < 4; j++) rect(x - 46 + j * 2, y - 4 + j, 92 - j * 4, 1, j % 2 ? S.pl[2] : S.pl[3]); rect(x - 46, y - 1, 92, 1, S.pl[1]);
       rect(x - 42, y - 26, 84, 22, S.pl[1]); for (let i = -38; i <= 36; i += 8) { rect(x + i, y - 26, 4, 22, S.pl[3]); rect(x + i + 3, y - 26, 1, 22, S.pl[2]); px(x + i, y - 26, S.pl[4]); }
@@ -215,44 +232,48 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
       for (let j = 0; j < 10; j++) { const w = 8 + j * 9; rect(x - w / 2, y - 40 + j, w, 1, j === 0 ? S.pl[4] : j % 3 ? S.pl[2] : S.pl[3]); }
       rect(x - 18, y - 52, 36, 12, S.pl[2]); rect(x + 12, y - 52, 6, 12, S.pl[1]); for (let i = -14; i <= 10; i += 6) rect(x + i, y - 50, 3, 7, '#3a5a6a');
       blob(x, y - 58, 16, ['#1e4a52', '#2e6e74', '#4a9a98', '#7ccac0', '#c0f0e4'], 3); rect(x - 17, y - 54, 34, 3, S.pl[3]); rect(x - 1, y - 78, 3, 6, S.pl[3]); });
-    SET.climate.anim.push((f) => { flag(x, y - 74, f, '#4aa860', 12); flag(x - 46, y - 30, f + 1, '#4aa860', 12); flag(x + 46, y - 30, f, '#4aa860', 12); });
+    SET.climate.anim.push((f) => { flag(x, y - 74, f, '#4aa860', 12); flag(x - 46, y - 30, f + 1, '#4aa860', 12); flag(x + 46, y - 30, f, '#4aa860', 12); }); }
     const HS = [[-112, -20, 22, S.rt], [-106, 22, 20, S.ro], [-70, 46, 18, S.rr], [108, -24, 22, S.rr], [114, 18, 20, S.rt], [74, 48, 18, S.ro], [-74, -52, 18, S.rb], [76, -56, 18, S.rt]];
     HS.forEach(([dx, dy, w, rf], k) => put('climate', y + dy, () => { house(x + dx, y + dy, w, 9, rf, k % 2 ? S.pl : S.ws, { chim: k % 3 === 0 }); if (k % 2 === 0) solar(x + dx - w / 2 + 3, y + dy - 12, w - 8, 1); }, [x + dx - w / 2 - 2, y + dy - 22, x + dx + w / 2 + 2, y + dy]));
     [[-40, 36], [40, 36], [-58, 6], [58, 6]].forEach(([dx, dy]) => put('climate', y + dy, () => { rect(x + dx - 4, y + dy - 3, 9, 3, S.pl[1]); tree(x + dx, y + dy - 2, 0.6, S.lf, dx); }));
   }
   { // 揭露海港：燈塔（光束輪轉）＋木碼頭伸進海灣＋倉庫＋吊車＋貨箱＋船
     const [x, y] = P0('disclose'); TOPY.disclose = y - 62;
+    if (!landmark('disclose', x + 6, y + 14)) { // 地標圖＝貨櫃碼頭＋吊車（取代燈塔與舊吊車）
     put('disclose', y, () => { shadow(x + 8, y + 2, 14, 4); ell(x, y - 2, 13, 5, R.rock[2]); ell(x - 3, y - 4, 8, 3, R.rock[3]);
       for (let j = 0; j < 44; j++) { const w = 7 - Math.floor(j / 11); for (let i = -w; i <= w; i++) { const t = (i + w) / (2 * w); px(x + i, y - 4 - j, ((j >> 2) % 2 ? (t < 0.3 ? '#e8705e' : t < 0.7 ? '#c8463c' : '#8a2a2a') : (t < 0.3 ? '#ffffff' : t < 0.7 ? '#e8e2d6' : '#a8a296'))); } }
       rect(x - 6, y - 54, 13, 7, BLK); rect(x - 5, y - 53, 11, 5, WIN); rect(x - 7, y - 56, 15, 2, '#8a2a2a'); for (let j = 0; j < 5; j++) rect(x - 5 + j, y - 61 + j, 11 - j * 2, 1, '#c8463c'); rect(x - 8, y - 47, 17, 1, S.st[1]); });
-    SET.disclose.anim.push((f) => { const a = f * 0.5, c = Math.cos(a); if (Math.sin(a) > -0.4) { const ex = x + c * 46, ey = y - 50 + Math.sin(a) * 6; line(x, y - 50, ex, ey, 'rgba(255,236,170,.85)'); line(x, y - 49, ex, ey + 3, 'rgba(255,236,170,.45)'); } rect(x - 5, y - 53, 11, 5, f % 2 ? WIN2 : WIN); });
+    SET.disclose.anim.push((f) => { const a = f * 0.5, c = Math.cos(a); if (Math.sin(a) > -0.4) { const ex = x + c * 46, ey = y - 50 + Math.sin(a) * 6; line(x, y - 50, ex, ey, 'rgba(255,236,170,.85)'); line(x, y - 49, ex, ey + 3, 'rgba(255,236,170,.45)'); } rect(x - 5, y - 53, 11, 5, f % 2 ? WIN2 : WIN); }); }
     GROUND.push(() => { for (const [px0, py0, L] of [[x + 20, y - 4, 84], [x + 26, y + 26, 70]]) { rect(px0, py0, L, 7, S.wd[3]); for (let i = 0; i < L; i += 4) rect(px0 + i, py0, 1, 7, S.wd[2]); rect(px0, py0, L, 1, S.wd[4]); rect(px0, py0 + 7, L, 2, S.wd[1]); for (let i = 4; i < L; i += 12) rect(px0 + i, py0 + 9, 2, 4, S.wd[1]); } });
     SET.disclose.anim.push((f) => { boat(x + 74, y - 16, f, '#f0e8d8'); boat(x + 62, y + 46, f + 1, '#d8e8f8'); });
     put('disclose', y - 18, () => house(x - 58, y - 18, 34, 13, S.rb, S.ws, { rh: 12, dark: true }), [x - 78, y - 44, x - 38, y - 16]);
     put('disclose', y + 26, () => house(x - 64, y + 26, 30, 11, S.rt, S.ws, { rh: 11, dark: true }), [x - 82, y + 2, x - 46, y + 26]);
-    put('disclose', y - 6, () => { const X = x + 40, Y = y - 6; rect(X, Y - 36, 3, 36, '#e8b43a'); rect(X + 2, Y - 36, 1, 36, '#a87a20'); for (let j = 4; j < 36; j += 5) line(X, Y - j, X + 2, Y - j - 4, '#a87a20'); rect(X - 4, Y - 38, 34, 3, '#e8b43a'); rect(X - 4, Y - 36, 34, 1, '#a87a20'); line(X + 26, Y - 35, X + 26, Y - 18, BLK); rect(X + 22, Y - 18, 9, 6, '#3a7ac8'); });
+    if (!LMI.disclose) put('disclose', y - 6, () => { const X = x + 40, Y = y - 6; rect(X, Y - 36, 3, 36, '#e8b43a'); rect(X + 2, Y - 36, 1, 36, '#a87a20'); for (let j = 4; j < 36; j += 5) line(X, Y - j, X + 2, Y - j - 4, '#a87a20'); rect(X - 4, Y - 38, 34, 3, '#e8b43a'); rect(X - 4, Y - 36, 34, 1, '#a87a20'); line(X + 26, Y - 35, X + 26, Y - 18, BLK); rect(X + 22, Y - 18, 9, 6, '#3a7ac8'); });
     [[-28, 36], [-20, 40], [-24, 31], [24, 22]].forEach(([dx, dy], k) => put('disclose', y + dy, () => (k === 1 ? barrel(x + dx, y + dy) : crate(x + dx, y + dy))));
     put('disclose', y + 44, () => lamp(x - 10, y + 44));
   }
   { // 盤查谷地：觀測塔（數字跳動）＋氣象站＋梯田＋農舍＋穀倉＋測站小旗
     const [x, y] = P0('inventory'); TOPY.inventory = y - 66;
+    if (!landmark('inventory', x, y + 14)) { // 地標圖＝廠房＋監測塔
     put('inventory', y, () => { shadow(x + 8, y + 1, 14, 3);
       for (let j = 0; j < 46; j++) { const w = 9 - Math.floor(j / 9); px(x - w, y - j, S.st[1]); px(x + w, y - j, S.st[0]); if (j % 8 === 0) line(x - w, y - j, x + w, y - j, S.st[2]); if (j % 8 === 4) line(x - w, y - j, x + w, y - j - 4, S.st[1]); }
       rect(x - 11, y - 60, 22, 14, S.pl[3]); rect(x + 7, y - 60, 4, 14, S.pl[1]); rect(x - 9, y - 58, 16, 9, BLK); rect(x - 13, y - 62, 26, 3, S.rt[2]); rect(x - 13, y - 62, 26, 1, S.rt[4]); });
-    SET.inventory.anim.push((f) => { for (let i = 0; i < 5; i++) { const h = 1 + ((f + i * 3) % 6); rect(x - 7 + i * 3, y - 50 - h, 2, h, i % 2 ? GLOW : '#7ef0a0'); } px(x + 4, y - 57, f % 2 ? '#ff6a5a' : '#5a2020'); });
-    put('inventory', y + 20, () => { const X = x + 40, Y = y + 20; shadow(X + 3, Y + 1, 5, 1); rect(X, Y - 26, 1, 26, S.st[1]); rect(X - 6, Y - 18, 12, 1, S.st[1]); rect(X - 7, Y - 22, 3, 4, WH); rect(X + 5, Y - 22, 3, 4, WH); }, [x + 32, y - 6, x + 48, y + 20]);
-    SET.inventory.anim.push((f) => { const X = x + 40, Y = y - 6, a = f * 0.9; for (let k = 0; k < 3; k++) { const t = a + k * 2.09; line(X, Y - 2, X + Math.cos(t) * 6, Y - 2 + Math.sin(t) * 2, S.st[2]); ell(X + Math.round(Math.cos(t) * 6), Y - 2 + Math.round(Math.sin(t) * 2), 1, 1, '#e8eef4'); } });
+    SET.inventory.anim.push((f) => { for (let i = 0; i < 5; i++) { const h = 1 + ((f + i * 3) % 6); rect(x - 7 + i * 3, y - 50 - h, 2, h, i % 2 ? GLOW : '#7ef0a0'); } px(x + 4, y - 57, f % 2 ? '#ff6a5a' : '#5a2020'); }); }
+    // 氣象站：地標圖（寬 ±61）右邊、河與梯田之間；原本在 x+40 會讓轉動的風杯疊在圖上（12-05）
+    put('inventory', y + 18, () => { const X = x + 72, Y = y + 18; shadow(X + 3, Y + 1, 5, 1); rect(X, Y - 26, 1, 26, S.st[1]); rect(X - 6, Y - 18, 12, 1, S.st[1]); rect(X - 7, Y - 22, 3, 4, WH); rect(X + 5, Y - 22, 3, 4, WH); }, [x + 64, y - 8, x + 80, y + 18]);
+    SET.inventory.anim.push((f) => { const X = x + 72, Y = y - 8, a = f * 0.9; for (let k = 0; k < 3; k++) { const t = a + k * 2.09; line(X, Y - 2, X + Math.cos(t) * 6, Y - 2 + Math.sin(t) * 2, S.st[2]); ell(X + Math.round(Math.cos(t) * 6), Y - 2 + Math.round(Math.sin(t) * 2), 1, 1, '#e8eef4'); } });
     GROUND.push(landOnly(() => { for (const [fx, fy, w, rows] of [[x - 118, y - 62, 52, 6], [x - 116, y + 20, 48, 5], [x + 54, y - 64, 40, 5]]) for (let r = 0; r < rows; r++) { const Y = fy + r * 7; rect(fx, Y, w, 6, r % 2 ? '#7aa84a' : '#94bc58'); rect(fx, Y + 5, w, 2, '#5a6a34'); for (let i = 1; i < w; i += 3) px(fx + i, Y + 2, '#b8d070'); } }));
     occ(x - 120, y - 66, x - 64, y - 18); occ(x - 118, y + 16, x - 66, y + 56); occ(x + 52, y - 68, x + 96, y - 28);
     put('inventory', y - 4, () => house(x - 50, y - 4, 24, 10, S.rr, S.pl, { chim: true }), [x - 64, y - 28, x - 36, y - 4]);
-    SET.inventory.anim.push((f) => smoke(x - 43, y - 34, f));
+    if (!LMI.inventory) SET.inventory.anim.push((f) => smoke(x - 43, y - 34, f)); // 有地標圖時農舍躲在圖左後方，炊煙會飄到圖上
     put('inventory', y + 44, () => house(x - 26, y + 44, 20, 9, S.ro, S.ws), [x - 38, y + 22, x - 14, y + 44]);
     put('inventory', y - 34, () => { const X = x - 30, Y = y - 34; shadow(X + 5, Y + 1, 8, 2); cyl(X, Y, 14, 22, S.wd); for (let j = Y - 20; j < Y; j += 5) rect(X - 7, j, 14, 1, S.wd[1]); for (let j = 0; j < 5; j++) rect(X - 7 + j, Y - 22 - j, 14 - j * 2, 1, S.rr[j ? 2 : 1]); }, [x - 38, y - 60, x - 22, y - 34]);
-    [[-80, 4], [70, 10], [-4, 40]].forEach(([dx, dy], k) => { put('inventory', y + dy, () => rect(x + dx, y + dy - 12, 1, 12, S.wd[1])); SET.inventory.anim.push((f) => flag(x + dx, y + dy - 2, f + k, k % 2 ? GOLD : '#4aa860', 10)); });
+    [[-80, 4], [100, 26], [-4, 40]].forEach(([dx, dy], k) => { put('inventory', y + dy, () => rect(x + dx, y + dy - 12, 1, 12, S.wd[1])); SET.inventory.anim.push((f) => flag(x + dx, y + dy - 2, f + k, k % 2 ? GOLD : '#4aa860', 10)); });
   }
   { // 足跡森林：巨木＋發光腳印小徑＋林間小屋＋原木堆
     const [x, y] = P0('footprint'); TOPY.footprint = y - 70;
     occ(x - 40, y - 60, x + 40, y + 8);
+    if (!landmark('footprint', x, y + 10)) // 地標圖＝巨木＋林間小屋
     put('footprint', y, () => { shadow(x + 14, y + 2, 34, 6);
       for (let j = 0; j < 26; j++) { const ww = 6 + Math.round(Math.max(0, j - 18) * 1.4); rect(x - ww, y - 26 + j, ww * 2, 1, S.wd[2]); rect(x - ww, y - 26 + j, 3, 1, S.wd[3]); rect(x + ww - 4, y - 26 + j, 4, 1, S.wd[1]); }
       for (const [dx, dy] of [[-12, 2], [12, 2], [-6, 3], [8, 3]]) line(x, y - 4, x + dx, y + dy, S.wd[1]);
@@ -261,16 +282,23 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
     put('footprint', y + 9, () => FP.forEach(([X, Y]) => { rect(X, Y, 3, 2, 'rgba(126,240,220,.55)'); }));
     SET.footprint.anim.push((f) => FP.forEach(([X, Y], k) => { if ((k + 12 - (f % 12)) % 12 > 2) return; rect(X, Y, 3, 2, '#c8fff4'); px(X, Y - 1, '#7ef0dc'); px(X + 2, Y - 1, '#7ef0dc'); }));
     put('footprint', y + 2, () => house(x - 66, y + 2, 22, 9, S.rt, S.wd, { chim: true }), [x - 80, y - 20, x - 52, y + 2]);
-    SET.footprint.anim.push((f) => smoke(x - 58, y - 26, f));
+    if (!LMI.footprint) SET.footprint.anim.push((f) => smoke(x - 58, y - 26, f)); // 有地標圖時煙囪貼著巨木樹冠，炊煙會飄到圖上
     put('footprint', y - 28, () => house(x + 60, y - 28, 20, 8, S.ro, S.wd), [x + 48, y - 48, x + 72, y - 28]);
     put('footprint', y + 40, () => { const X = x - 40, Y = y + 40; shadow(X + 6, Y + 1, 14, 2); for (let r = 0; r < 3; r++) for (let k = 0; k < 3 - r; k++) { const cx = X - 8 + k * 7 + r * 3, cy = Y - 3 - r * 5; rect(cx - 3, cy - 2, 14, 5, S.wd[3]); rect(cx - 3, cy - 2, 14, 1, S.wd[4]); ell(cx - 3, cy, 2, 2, '#d8b07a'); px(cx - 3, cy, S.wd[2]); } }, [x - 54, y + 26, x - 26, y + 40]);
     put('footprint', y + 30, () => sign(x + 4, y + 30, '#4aa860'));
   }
   { // 節能工坊：水泥廠區＋屋頂太陽能廠房＋煙囪蒸氣＋儲槽＋管線＋熱泵＋電塔
     const [x, y] = P0('energy'); TOPY.energy = y - 72;
-    GROUND.push(landOnly(() => { rect(x - 92, y - 54, 184, 92, CN[2]); rect(x - 92, y - 54, 184, 1, CN[3]); rect(x - 92, y + 37, 184, 1, CN[1]); for (let j = -50; j < 36; j += 12) rect(x - 92, y + j, 184, 1, 'rgba(40,44,60,.35)'); for (let i = -88; i < 92; i += 16) rect(x + i, y - 54, 1, 92, 'rgba(40,44,60,.25)');
-      for (let i = -80; i < 80; i += 10) rect(x + i, y + 30, 6, 1, '#e8d070'); }));
+    // 廠區地坪：圓角、邊緣帶一點不規則，外圈抖色融進草地（原本是直角矩形切在草地上，12-06 驗收）
+    GROUND.push(landOnly(() => { const A = 96, B = 50, cy = y - 8;
+      const d = (i, j) => Math.pow(Math.pow(Math.abs(i) / A, 4) + Math.pow(Math.abs(j) / B, 4), 0.25) + (hash((x + i) >> 3, (cy + j) >> 3) - 0.5) * 0.07;
+      for (let j = -B - 6; j <= B + 6; j++) for (let i = -A - 6; i <= A + 6; i++) { const v = d(i, j), X = x + i, Y = cy + j; if (v > 1.05) continue;
+        if (v > 0.97) { if (hash(X, Y) < (1.05 - v) / 0.08) px(X, Y, hash(Y, X) < 0.5 ? CN[1] : CN[2]); continue; } // 外圈：越外面越稀
+        px(X, Y, v > 0.94 ? CN[1] : (Y - (y - 50)) % 12 === 0 && v < 0.9 ? '#4e5564' : (X - (x - 88)) % 16 === 0 && v < 0.9 ? '#535a6a' : CN[2]);
+        if (Y === y + 30 && v < 0.88 && ((X - x + 80) % 10) < 6) px(X, Y, '#e8d070'); } }));
     occ(x - 94, y - 56, x + 94, y + 40);
+    if (landmark('energy', x, y + 26)) SET.energy.anim.push((f) => smoke(x + 2, y - 92, f, 4)); // 地標圖＝太陽能廠房＋儲槽＋熱泵；煙囪冒蒸氣
+    else {
     put('energy', y, () => { shadow(x + 14, y + 2, 50, 5); bricks(x - 46, y - 24, 80, 24, ['#3a3e4e', '#5a6070', '#8a92a2', '#b0b8c4', '#d8dce4']); rect(x + 28, y - 24, 6, 24, '#5a6070');
       for (let i = -42; i < 26; i += 8) if (Math.abs(i + 1) > 9) { rect(x + i, y - 18, 5, 6, WIN); px(x + i, y - 18, WIN2); } rect(x - 8, y - 12, 14, 12, '#2a3040'); for (let j = y - 11; j < y; j += 2) rect(x - 7, j, 12, 1, '#4a5060');
       for (let k = 0; k < 5; k++) { const X = x - 46 + k * 16; for (let j = 0; j < 12; j++) rect(X, y - 36 + j, Math.min(16, 4 + j * 1.2), 1, SOL[j === 0 ? 4 : j < 3 ? 3 : 2]); rect(X + 15, y - 36, 1, 12, '#3a3e4e'); } rect(x - 46, y - 25, 80, 1, '#2a2e3c');
@@ -278,17 +306,21 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
     SET.energy.anim.push((f) => { smoke(x + 40, y - 62, f, 4); smoke(x + 52, y - 62, f + 3, 4); });
     put('energy', y - 30, () => { tank(x + 76, y - 30, 22, 26); tank(x - 74, y - 30, 18, 20); });
     put('energy', y + 22, () => { rect(x + 34, y + 12, 52, 3, '#c8a040'); rect(x + 34, y + 12, 52, 1, '#f0d070'); rect(x + 84, y - 30, 3, 44, '#c8a040'); rect(x - 66, y - 34, 3, 16, '#4aa0c8'); rect(x - 66, y - 34, 22, 3, '#4aa0c8'); px(x - 66, y - 34, '#9ad8f0');
-      for (const dx of [-80, -60]) { const X = x + dx, Y = y + 26; shadow(X + 3, Y + 1, 7, 2); rect(X - 6, Y - 10, 12, 10, '#d8dce4'); rect(X + 3, Y - 10, 3, 10, '#a0a8b8'); ell(X - 1, Y - 5, 3, 3, '#5a6070'); px(X - 1, Y - 5, '#8ad0e8'); } });
+      for (const dx of [-80, -60]) { const X = x + dx, Y = y + 26; shadow(X + 3, Y + 1, 7, 2); rect(X - 6, Y - 10, 12, 10, '#d8dce4'); rect(X + 3, Y - 10, 3, 10, '#a0a8b8'); ell(X - 1, Y - 5, 3, 3, '#5a6070'); px(X - 1, Y - 5, '#8ad0e8'); } }); }
     put('energy', y - 70, () => { pylon(x - 30, y - 70); pylon(x + 20, y - 74); line(x - 37, y - 96, x + 13, y - 100, '#3a3e4e'); line(x - 23, y - 96, x + 27, y - 100, '#3a3e4e'); }, [x - 36, y - 104, x + 26, y - 70]);
     put('energy', y + 60, () => house(x + 62, y + 60, 22, 9, S.rt, S.pl), [x + 48, y + 38, x + 76, y + 60]);
   }
   { // 風光高原：成排風機（轉動）＋太陽能陣列＋變電站
     const [x, y] = P0('renew'); TOPY.renew = y - 76;
-    const TB = [[0, 0], [-46, -14], [46, -12], [-92, 6], [92, 8], [-70, -50], [70, -48], [-24, -60], [24, -64], [-124, -30], [124, -26]];
+    // 地標圖＝太陽能陣列＋變電站（12-05 起不含風機：細扇葉縮圖會斷成碎片）；風機全由程式畫、會轉，圍在圖外：
+    // 圖後方兩排（塔底在圖頂之上）＋左右兩側（扇葉碰不到圖邊），扇葉彼此不交疊；第 1 座是大風機。圖蓋住的前排太陽能板、變電站不畫
+    const big = landmark('renew', x, y + 30), hw = big ? LMI.renew.width / 2 : 0, top = big ? 30 - LMI.renew.height : 0;
+    const TB = big ? [[0, -40], [-56, -36], [56, -36], [-34, -78], [34, -80], [-92, 6], [92, 8], [-124, -30], [124, -26]].filter(([dx, dy]) => dy < top - 2 || Math.abs(dx) - 22 > hw)
+      : [[0, 0], [-46, -14], [46, -12], [-92, 6], [92, 8], [-70, -50], [70, -48], [-24, -60], [24, -64], [-124, -30], [124, -26]];
     TB.forEach(([dx, dy], k) => put('renew', y + dy, () => pole(x + dx, y + dy, k ? 38 : 50), [x + dx - 4, y + dy - 6, x + dx + 6, y + dy + 2]));
     SET.renew.anim.push((f) => TB.forEach(([dx, dy], k) => rotor(x + dx, y + dy - (k ? 38 : 50), f * 0.42 + k * 0.7, k ? 16 : 22)));
-    [[-110, 40], [-70, 44], [44, 40], [84, 44], [-30, 52]].forEach(([dx, dy]) => put('renew', y + dy, () => solar(x + dx, y + dy, 32, 3), [x + dx - 2, y + dy - 26, x + dx + 36, y + dy + 3]));
-    put('renew', y + 20, () => { const X = x + 40, Y = y + 20; bricks(X - 10, Y - 10, 20, 10, S.ws); for (let j = 0; j < 4; j++) rect(X - 12, Y - 13 + j, 24, 1, S.rt[j ? 2 : 4]); for (const dx of [16, 24]) { rect(X + dx - 2, Y - 8, 5, 8, '#8a92a2'); rect(X + dx - 3, Y - 10, 7, 2, '#b0b8c4'); } }, [x + 28, y - 4, x + 68, y + 20]);
+    [[-110, 40], [-70, 44], [44, 40], [84, 44], [-30, 52]].filter(([dx]) => !big || dx + 36 < -hw || dx > hw).forEach(([dx, dy]) => put('renew', y + dy, () => solar(x + dx, y + dy, 32, 3), [x + dx - 2, y + dy - 26, x + dx + 36, y + dy + 3]));
+    if (!big) put('renew', y + 20, () => { const X = x + 40, Y = y + 20; bricks(X - 10, Y - 10, 20, 10, S.ws); for (let j = 0; j < 4; j++) rect(X - 12, Y - 13 + j, 24, 1, S.rt[j ? 2 : 4]); for (const dx of [16, 24]) { rect(X + dx - 2, Y - 8, 5, 8, '#8a92a2'); rect(X + dx - 3, Y - 10, 7, 2, '#b0b8c4'); } }, [x + 28, y - 4, x + 68, y + 20]);
   }
   { // 碳匯濕地：高腳賞鳥屋＋木棧道穿過水塘＋紅樹林＋白鷺＋碳權石碑
     const [x, y] = P0('carbon'); TOPY.carbon = y - 44;
@@ -296,6 +328,7 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
         for (let t = 0; t <= n; t += 3) { const X = x + a1 + (a2 - a1) * t / n, Y = y + b1 + (b2 - b1) * t / n; rect(X - 3, Y - 2, 6, 5, S.wd[3]); rect(X - 3, Y - 2, 1, 5, S.wd[2]); rect(X - 3, Y + 3, 6, 1, S.wd[1]); } }
       for (const [a, b] of [[40, 20], [80, 4], [110, 14]]) { rect(x + a - 10, y + b, 20, 5, S.wd[3]); rect(x + a - 10, y + b + 5, 20, 1, S.wd[1]); } });
     occ(x - 124, y + 14, x + 4, y + 36);
+    if (!landmark('carbon', x, y + 12)) // 地標圖＝水塘邊高腳賞鳥屋＋棧橋
     put('carbon', y, () => { const X = x, Y = y; shadow(X + 8, Y + 2, 18, 3); for (const dx of [-12, -4, 4, 12]) rect(X + dx, Y - 14, 2, 14, S.wd[1]); line(X - 12, Y - 2, X + 12, Y - 12, S.wd[2]);
       rect(X - 16, Y - 30, 32, 16, S.wd[3]); rect(X + 12, Y - 30, 4, 16, S.wd[2]); rect(X - 16, Y - 16, 32, 2, S.wd[1]); rect(X - 10, Y - 26, 20, 4, BLK); rect(X - 10, Y - 26, 20, 1, '#4a5a4a');
       for (let j = 0; j < 9; j++) rect(X - 19 + Math.max(0, 2 - j), Y - 39 + j, 38 - Math.max(0, 2 - j) * 2, 1, j === 0 ? '#e0d090' : j % 3 ? '#b89a50' : '#8a7038'); });
@@ -307,13 +340,14 @@ IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
   { // 演武島：圓形競技場＋旗＋火把＋帳篷（跟 AI 國的演武島同一套造型，永續國用綠旗）
     const [x, y] = P0('arena'); TOPY.arena = y - 44;
     occ(x - 52, y - 40, x + 52, y + 10);
+    if (!landmark('arena', x, y + 12)) {
     put('arena', y, () => { shadow(x + 8, y + 3, 50, 8);
       ell(x, y - 10, 46, 20, S.st[1]); ell(x, y - 12, 45, 19, S.st[2]); ell(x, y - 14, 44, 17, S.st[3]);
       ell(x, y - 13, 34, 12, S.ws[1]); ell(x, y - 13, 32, 11, '#c8a46a'); ell(x, y - 12, 26, 8, '#d8b878');
       for (let i = -42; i <= 42; i += 7) { const yy = y - 2 + Math.round((1 - (i / 46) ** 2) * 6), dk = i > 10; rect(x + i - 2, yy - 9, 5, 9, dk ? S.st[1] : S.st[2]); rect(x + i - 1, yy - 7, 3, 5, BLK); ell(x + i, yy - 7, 1, 1, BLK); }
       rect(x - 46, y - 16, 92, 1, S.st[4]); rect(x - 5, y - 6, 10, 8, BLK); });
     SET.arena.anim.push((f) => { flag(x - 44, y - 18, f, '#3f9a52', 18); flag(x + 44, y - 18, f + 1, GOLD, 18); flag(x, y - 30, f, '#3a8ac8', 14);
-      for (const dx of [-14, 14]) { rect(x + dx, y - 6, 1, 6, S.wd[1]); px(x + dx, y - 7 - (f % 2), '#ffd27a'); px(x + dx, y - 8, f % 2 ? '#f08a3a' : '#ffd27a'); } });
+      for (const dx of [-14, 14]) { rect(x + dx, y - 6, 1, 6, S.wd[1]); px(x + dx, y - 7 - (f % 2), '#ffd27a'); px(x + dx, y - 8, f % 2 ? '#f08a3a' : '#ffd27a'); } }); }
     [[-62, 16], [62, 12]].forEach(([dx, dy], k) => put('arena', y + dy, () => { const X = x + dx, Y = y + dy; shadow(X + 4, Y + 1, 9, 2); for (let j = 0; j < 10; j++) rect(X - j, Y - 10 + j, j * 2 + 1, 1, k ? (j % 3 ? '#3f9a52' : WH) : (j % 3 ? '#3a8ac8' : WH)); rect(X - 1, Y - 4, 3, 4, BLK); }));
     [[-34, 26], [36, 28]].forEach(([dx, dy]) => put('arena', y + dy, () => palm(x + dx, y + dy)));
   }
@@ -369,7 +403,9 @@ function paintTerrain(ctx) {
       if (WAT[i] === 2) { if (DW[i] === 1 && FN[i] > 0.3) c = FM; else { const t = (DOF[i] - 1.2) * 0.44 + (HG[i] - 0.5) * 1.3 + (FN[i] - 0.5) * 0.5 + b * 0.9 + (sh ? 0.8 : 0); c = OC[Math.max(0, Math.min(Math.floor(9 - LG[i] * 4 + b), Math.floor(t)))]; } }
       else if (WAT[i] === 3) { const t = 1.6 + (FN[i] - 0.5) * 1.4 + b - (sh ? 1.3 : 0) + (rim ? 1.5 : 0); c = PD[Math.max(0, Math.min(4, Math.floor(t)))]; }
       else { const t = 1.4 + (FN[i] - 0.5) * 1.6 + b - (sh ? 1.2 : 0) + (rim ? 1.4 : 0); c = RV[Math.max(0, Math.min(4, Math.floor(t)))]; } }
-    else { const n = RT[(py & 127) * 128 + ((pX + (py >> 7) * 37) & 127)], v = V[i] + (n > 0.985 ? 0.35 : n < 0.012 ? -0.35 : 0);
+    else { const n = RT[(py & 127) * 128 + ((pX + (py >> 7) * 37) & 127)]; // 草葉（美術升級第 2 階段）：亮點下面一格壓暗
+      const b1 = RT[((py * 5 + pX * 3) & 127) * 128 + ((pX + (py >> 3) * 11) & 127)] > 0.962, b0 = RT[(((py - 1) * 5 + pX * 3) & 127) * 128 + ((pX + ((py - 1) >> 3) * 11) & 127)] > 0.962;
+      const v = V[i] + (n > 0.985 ? 0.35 : n < 0.012 ? -0.35 : 0) + (b1 ? 0.22 : b0 ? -0.24 : 0);
       const wbank = (i + AW < N && WAT[i + AW] === 1) ? -0.5 : 0, lv = Math.max(0, Math.min(4, Math.floor(v * 5 + b - 0.5 + wbank)));
       if (DL[i] === 1 || (DL[i] === 2 && b > 0.55)) c = RP.sand[lv];
       else if (RW[r][i] >= 0.995) c = terr[r][lv];
@@ -389,7 +425,10 @@ function buildStatic() {
     else { rect(X - 3, Y - 2, 7, 5, '#c9a36c'); if (hash(X, Y) > 0.8) px(X + 1, Y, '#e6cc94'); if (hash(Y, X) > 0.85) px(X - 1, Y + 1, '#9c7a52'); } }
   GROUND.forEach((d) => d());
   const items = [...DECOR, ...IDS.flatMap((id) => SET[id].st)].sort((a, b) => a.y - b.y);
+  // 物件畫在獨立圖層，光影（投影、環境光遮蔽、輪廓光、雲影）由 map-light.js 算好再疊回地面（美術升級第 2 階段）
+  const ob = document.createElement('canvas'); ob.width = W; ob.height = H; const g0 = g; g = ob.getContext('2d', { willReadFrequently: true });
   for (const o of items) o.d();
+  g = g0; lightPass(g, ob, W, H, CLOUDSH);
   // 雲：海面上幾朵，底下有影子
   for (const [x, y, s] of [[40, 130, 1], [740, 236, 0.8], [24, 720, 0.85], [736, 650, 0.7]]) {
     ell(x + 16, y + 30, 34 * s, 8 * s, 'rgba(8,20,48,.25)');
@@ -403,7 +442,7 @@ function buildStatic() {
   // 迷霧雜訊：一次算好
   FOGN = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i % AW, y = (i / AW) | 0; FOGN[i] = fbm(x / 1.6 + 300, y / 1.6); }
   // 會動的浪花：海岸外第二圈的美術點
-  CLIFF = []; for (let i = 0; i < N; i++) if (REG[i] < 0 && DO[i] === 2 && hash(i, 3) > 0.55) CLIFF.push(i);
+  LMK = lmMask(); CLIFF = []; for (let i = 0; i < N; i++) if (REG[i] < 0 && DO[i] === 2 && hash(i, 3) > 0.55 && !LMK[i] && !LMK[i + 1]) CLIFF.push(i);
 }
 
 // ---- 勇者與驚嘆號 ----
@@ -462,7 +501,7 @@ export function makeMap(canvas) {
       const k = JSON.stringify(open); if (k !== key) { key = k; buildBase(open); }
       g = ctx; ctx.drawImage(base, 0, 0);
       for (let n = 0; n < CLIFF.length; n++) { const i = CLIFF[n]; if (((n * 7 + frame) % 11) < 2) rect((i % AW) * 2, ((i / AW) | 0) * 2, 4, 2, 'rgba(232,248,242,.75)'); }
-      for (let s = 1; s < RIVER.length; s++) { const [x1, y1] = RIVER[s - 1], [x2, y2] = RIVER[s]; for (let t = (frame % 4) / 4; t < 1; t += 0.5) { const X = (x1 + (x2 - x1) * t) * T, Y = (y1 + (y2 - y1) * t) * T; const i = cellAt(X | 0, Y | 0); if (i >= 0 && WAT[i] === 1) rect(X - 2, Y, 4, 1, '#c2eaea'); } }
+      for (let s = 1; s < RIVER.length; s++) { const [x1, y1] = RIVER[s - 1], [x2, y2] = RIVER[s]; for (let t = (frame % 4) / 4; t < 1; t += 0.5) { const X = (x1 + (x2 - x1) * t) * T, Y = (y1 + (y2 - y1) * t) * T; const i = cellAt(X | 0, Y | 0); if (i >= 0 && WAT[i] === 1 && !LMK[i - 1] && !LMK[i] && !LMK[i + 1]) rect(X - 2, Y, 4, 1, '#c2eaea'); } }
       for (const id of IDS) if (open[id]) SET[id].anim.forEach((a) => a(frame));
       const bob = frame % 2;
       for (const id of marks) if (LAYOUT[id]) mark(ax0(id) + 26, TOPY[id] - 4 - bob);

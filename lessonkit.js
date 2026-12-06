@@ -3,7 +3,7 @@
 // 呼叫 mount(block, el, ctx, done)；done() 之後才能按下一張（對話講完、猜題答完、分類全對、時間軸看完）。
 // 名詞卡、陷阱卡、記憶點由 world.js 用知識點既有的 terms／pitfalls 與 memo 自動接在最後。
 
-import { makeStage } from './stage.js';
+import { makeStage, headWidth, HEAD_MAX } from './stage.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 顯示用文字處理（只動顯示，不改 json）：數字＋單位、數值範圍、（英文縮寫）、英文縮寫＋接著的中文詞 包 nowrap，數字與 % 之間不留空格
 const UNIT = '億美元|億度|億元|億噸|億|萬噸|萬|千公噸|公噸|公斤|噸|元|年|月|日|度|倍|成|公里|公頃|千瓦|兆瓦|美元|個|項|國|次|期|名|%|％';
@@ -33,35 +33,16 @@ const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // 回饋句出現時捲到看得見（手機：不被頂部、底部固定列蓋住，扣除量在 CSS 的 scroll-padding）
 const seeIt = (e) => requestAnimationFrame(() => e.isConnected && e.scrollIntoView({ block: 'nearest', behavior: RM() ? 'auto' : 'smooth' }));
 
-// ---- NPC：每區一位，16×16 像素小人，同一副骨架換顏色與帽子 ----
-const BASE = ['................', '.....HHHHHH.....', '....HHHHHHHH....', '....hssssssh....', '....seessees....', '....ssssssss....', '.....ssmmss.....',
-  '......ssss......', '....cccccccc....', '...ccccaacccc...', '...scccaaccccs..', '...scccaacccs...', '....cccccccc....', '....pppppppp....', '....pp....pp....', '...kkk....kkk...'];
+// ---- 講師：每區一位現代職場角色（2026-12-03 美術全面換，立繪在 assets/stage/npc-<區>.webp）----
 const NPC = {
   // 地球永續國
-  climate: ['議員 葛蘭', { H: '#e8c877', h: '#e8c877', c: '#3f8f6a', a: '#e8c877', p: '#2a2232' }],
-  disclose: ['港務長 瑪琳', { H: '#1f3a6b', h: '#6b3f2a', c: '#3b5dc9', a: '#f3ead4', p: '#272c48' }],
-  inventory: ['測量師 阿哲', { H: '#8a5a2b', h: '#3a2a1a', c: '#a0703c', a: '#e8c877', p: '#4c5272' }],
-  footprint: ['林務官 苔絲', { H: '#2f6b3a', h: '#6b3f2a', c: '#5f8f3a', a: '#a7d98a', p: '#3a2a1a' }],
-  energy: ['工坊師傅 老鐵', { H: '#e39a62', h: '#3a2a1a', c: '#6c7a8c', a: '#e39a62', p: '#272c48' }],
-  renew: ['風場守望者 莉亞', { H: '#f3ead4', h: '#e8c877', c: '#6fb3e8', a: '#f3ead4', p: '#4c5272' }],
-  carbon: ['濕地研究員 柏恩', { H: '#5a7a4a', h: '#3a2a1a', c: '#4a8a7a', a: '#8fe3da', p: '#3a2a1a' }],
+  climate: '議員 葛蘭', disclose: '永續揭露經理 瑪琳', inventory: '碳盤查師 阿哲', footprint: '碳足跡分析師 苔絲',
+  energy: '節能技師 老鐵', renew: '綠電工程師 莉亞', carbon: '碳資產分析師 柏恩',
   // AI 智能國
-  plain: ['村長 杜伊', { H: '#c8a25c', h: '#9aa3b8', c: '#a0703c', a: '#e8c877', p: '#3a2a1a' }],
-  forest: ['森林賢者 歐蘭', { H: '#2f6b3a', h: '#f3ead4', c: '#2f6b3a', a: '#a7d98a', p: '#1f3a2a' }],
-  valley: ['資料官 河川', { H: '#3b5dc9', h: '#2a2232', c: '#3b5dc9', a: '#8fe3da', p: '#272c48' }],
-  fort: ['城塞騎士 薇拉', { H: '#9aa3b8', h: '#c8564b', c: '#6c7a8c', a: '#c8564b', p: '#272c48' }],
-  mount: ['山脈導師 嵐', { H: '#4a2a3a', h: '#f3ead4', c: '#4a2a5a', a: '#8fe3da', p: '#272c48' }],
-  sea: ['海之巫女 汐', { H: '#8fe3da', h: '#1f3a6b', c: '#2a6b8a', a: '#8fe3da', p: '#1f3a6b' }],
-  capital: ['王城宰相 艾德', { H: '#c9a85c', h: '#9aa3b8', c: '#6b2a3a', a: '#c9a85c', p: '#2a2232' }],
-  claude: ['工坊匠師 克勞', { H: '#d97757', h: '#3a2a1a', c: '#d97757', a: '#f3ead4', p: '#272c48' }],
+  plain: '產業顧問 杜伊', forest: '資料科學家 歐蘭', valley: '資料工程師 河川', fort: '資安長 薇拉', mount: 'AI 講師 嵐',
+  sea: '生成式 AI 研究員 汐', capital: '專案經理 艾德', claude: '開發者 克勞', net: '網路工程師 帆',
 };
-const ME = ['見習生 小禾', { H: '#6b3f2a', h: '#6b3f2a', c: '#3b5dc9', a: '#3b5dc9', p: '#272c48' }];
-function sprite(pal) {
-  const c = document.createElement('canvas'); c.width = c.height = 16; c.setAttribute('aria-hidden', 'true'); const x = c.getContext('2d');
-  const P = { s: '#f2c79a', e: '#1b1b2b', m: '#c8564b', k: '#2a2232', ...pal };
-  BASE.forEach((row, y) => [...row].forEach((ch, i) => { if (P[ch]) { x.fillStyle = P[ch]; x.fillRect(i, y, 1, 1); } }));
-  return c;
-}
+const ME = '見習生 小禾';
 
 // ---- 安全的小算式：只准數字、運算子、括號、輸入名稱與少數 Math 函式 ----
 const FN = { min: Math.min, max: Math.max, round: Math.round, abs: Math.abs, pow: Math.pow, floor: Math.floor, ceil: Math.ceil };
@@ -89,16 +70,17 @@ function stepLines(o, names, v, digits) {
 const K = {
   // 對話：[["npc"|"me", "台詞"], ...]，點一下下一句
   talk(b, el, ctx, done) {
-    const LINES = b.lines.map((l) => [l[0], clean(l[1]), l[2]]), npc = NPC[ctx.region] || NPC.climate, row = h('div', 'lk-talk'), bub = h('div', 'lk-bub');
-    // 小劇場：NPC 與見習生站在舞台上，每句台詞的第三格是畫面指令（stage.js）
-    const stage = makeStage(ctx.region, sprite(npc[1]), sprite(ME[1])); el.append(stage.el);
-    row.append(bub); el.append(row);
+    const LINES = b.lines.map((l) => [l[0], clean(l[1]), l[2]]), npc = NPC[ctx.region] || NPC.mount, row = h('div', 'lk-talk'), who = h('div', 'who'), bub = h('div', 'lk-bub');
+    // 小劇場：講師與見習生站在場景兩側，每句台詞的第三格畫成場景白板上的示意（stage.js）；對話框放進場景
+    const stage = makeStage(ctx.region, { lines: LINES, goal: b.goal, terms: ctx.terms }); el.append(stage.el);
+    row.append(who, bub); stage.host.append(row);
     let i = 0, timer = null, ended = false;
-    const longest = LINES.reduce((m, l) => (l[1].length > m.length ? l[1] : m), '');
+    // 每句台詞都放一份隱形佔位疊在同一格，對話框高度＝換行最多那句（字數最多不一定行數最多，英數字寬不同）
+    const ghosts = LINES.map((l) => `<div class="lk-ghost" aria-hidden="true">${tx(l[1])}</div>`).join('');
     const show = () => {
-      const [who, text, fx] = LINES[i], me = who === 'me', [name] = me ? ME : npc;
-      stage.say(who, fx); bub.className = 'lk-bub' + (me ? ' me' : '');
-      bub.innerHTML = `<div class="who">${esc(name)}</div><div class="lk-tw"><div class="lk-ghost" aria-hidden="true">${tx(longest)}</div><div class="lk-t"></div></div><div class="lk-foot"><span class="nx">▼ 點畫面任何地方、按空白鍵或 → 繼續</span></div>`;
+      const [w, text] = LINES[i], me = w === 'me';
+      stage.say(w, i); bub.className = 'lk-bub' + (me ? ' me' : ''); who.className = 'who ' + (me ? 'me' : 'npc'); who.textContent = me ? ME : npc;
+      bub.innerHTML = `<div class="lk-tw">${ghosts}<div class="lk-t"></div></div><div class="lk-foot"><span class="nx">▼ 點畫面任何地方、按空白鍵或 → 繼續</span></div>`;
       const t = bub.querySelector('.lk-t'); let k = 0; clearInterval(timer);
       if (RM()) { t.innerHTML = tx(text); return; }
       timer = setInterval(() => { t.innerHTML = tx(text.slice(0, ++k)); if (k >= text.length) clearInterval(timer); }, 20);
@@ -125,6 +107,11 @@ const K = {
     bub.tabIndex = 0; bub.setAttribute('role', 'button'); bub.setAttribute('aria-label', '下一句');
     bub.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); step(); } };
     show();
+    // 對話框字級、場景讓位跟著卡片大小重算（字型載完、視窗縮放）
+    const longest = tx(LINES.reduce((m, l) => (l[1].length > m.length ? l[1] : m), '')); // 線上 v124 的對話框用字數最多那句撐高，字級照它算
+    const ro = new ResizeObserver(() => (el.isConnected ? stage.fit(row, [npc, ME], longest) : ro.disconnect()));
+    const refit = () => el.isConnected ? stage.fit(row, [npc, ME], longest) : document.fonts?.removeEventListener('loadingdone', refit);
+    ro.observe(stage.host); document.fonts?.ready.then(refit); document.fonts?.addEventListener('loadingdone', refit); // 俐方體晚到時名牌、台詞寬度會變，重算
   },
   // 先猜再看：{q, opts, ans, why}
   guess(b, el, ctx, done) {
@@ -250,7 +237,6 @@ export function trapsCard(list, el) {
   const box = h('div', 'lk-traps'); box.style.setProperty('--n', list.length <= 3 ? list.length : 2); el.append(box);
   for (const p of list) { const m = p.match(/^容易(.+?)，其實(.+)$/); box.append(h('div', 'lk-trap', m ? `<b>✘ 以為${tx(m[1].replace(/^以為/, ''))}</b><span>✔ 其實${tx(m[2])}</span>` : `<span>${tx(p)}</span>`)); }
 }
-export const NPC_OF = (r) => (NPC[r] || NPC.climate)[0];
 // 檢查用：驗證一份關卡資料，回傳錯誤字串陣列（tools/check-lessons.mjs 也用這支）
 export function validate(id, L) {
   const err = [], at = (i, m) => err.push(`${id} 第 ${i + 1} 張：${m}`);
@@ -261,8 +247,9 @@ export function validate(id, L) {
     try {
       if (b.type === 'talk') { if (!b.lines?.length || b.lines.some((l) => !['npc', 'me'].includes(l[0]) || !l[1] || (l[2] != null && typeof l[2] !== 'string'))) at(i, 'lines 格式要是 [["npc"|"me","台詞","畫面指令（可省略）"]]'); }
       if (b.type === 'talk') for (const [j, l] of b.lines.entries()) for (const tk of String(l[2] || '').split(/\s+/).filter(Boolean)) { // 畫面指令：關鍵字或純 emoji；n= 的數字要出自這句台詞
-        const m = /^n=(.*)$/.exec(tk);
-        if (m) { for (const d of m[1].match(/\d[\d,.]*/g) || []) if (!l[1].replace(/,/g, '').includes(d.replace(/,/g, '').replace(/\.$/, ''))) at(i, `第 ${j + 1} 句畫面 n= 的數字 ${d} 不在台詞裡`); }
+        const m = /^n=(.*)$/.exec(tk), tt = /^t=(.+)$/.exec(tk);
+        if (tt) { if (headWidth(tt[1].replace(/_/g, ' ')) > HEAD_MAX) at(i, `第 ${j + 1} 句白板標題 t= 太長（最多 ${HEAD_MAX} 個中文字寬）`); }
+        else if (m) { for (const d of m[1].match(/\d[\d,.]*/g) || []) if (!l[1].replace(/,/g, '').includes(d.replace(/,/g, '').replace(/\.$/, ''))) at(i, `第 ${j + 1} 句畫面 n= 的數字 ${d} 不在台詞裡`); }
         else if (!/^(bar|tilt|up|down)=|^(ok|no|\?|clear)$/.test(tk) && /[A-Za-z0-9一-鿿]/.test(tk.replace(/[>⃣️]/g, '').replace(/[#*0-9]️?⃣/g, ''))) at(i, `第 ${j + 1} 句畫面指令「${tk}」不是 emoji 也不是關鍵字`);
       }
       if (b.type === 'guess') { if (!b.q || b.opts?.length < 2 || !(b.ans >= 0 && b.ans < b.opts.length) || !b.why) at(i, 'guess 要有 q、opts、ans、why'); }

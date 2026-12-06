@@ -318,6 +318,7 @@ function fitCard0(shrinkOnly) { // shrinkOnly：作答後內容變長時只往�
   const box = document.querySelector('#card .lk-fit'); if (!box) return;
   if (!shrinkOnly) box.style.fontSize = '';
   if (!matchMedia('(min-width:900px)').matches) return;
+  if (box.querySelector('.lk-stage')) return; // 對話卡：場景撐滿卡片（CSS），對話框字級由 CSS 定，不跟著放大
   const card = $('#card'), cs = getComputedStyle(card), head = card.firstElementChild;
   const avail = (card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - head.offsetHeight - 16) * (box.dataset.grow && !box.querySelector('.lk-terms') && !shrinkOnly && !box.classList.contains('solved') ? (box.dataset.grow === 'calc' ? 0.96 : 0.82) : 0.97);
   // 流程卡：先依當下版面重算列尾箭頭再量（列尾箭頭會伸出框外，用上一次版面留下的 eol 判會誤判溢出，字卡在小號、拉大視窗與直接進卡結果不同；v117）；步驟內文字不准溢出步驟框
@@ -376,6 +377,8 @@ function lesson(r, i, id, plain = false) {
   const modeBtn = LS.has(id) ? `<button class="pbtn-s lk-mode" id="lkmode">${plain ? '互動版' : '看全文'}</button>` : '';
   // 一段一頁、單欄。名詞在內文標色，滑鼠移過去（手機點一下）跳出解釋；每個名詞只標第一次出現的地方
   const seen = new Set(), TERMS = (n.terms || []).slice().sort((x, y) => y.t.length - x.t.length);
+  // 小劇場白板的重點詞來源（美術升級第 2 階段）：本則名詞、標題、本課各卡的標題與卡名
+  const boardTerms = [...(n.terms || []).map((x) => x.t), n.title, ...(LK?.blocks || []).flatMap((b) => [b.title, ...(b.items || []).map((x) => x.t), ...(b.bins || []).map((x) => x.label), ...(b.type === 'compare' ? b.cols || [] : [])])].filter(Boolean);
   const mark = (raw) => { let h = esc(raw); const slots = [];
     for (const x of TERMS) { if (seen.has(x.t)) continue; const k = esc(x.t), p = h.indexOf(k); if (p < 0) continue;
       seen.add(x.t); slots.push(`<span class="tm" tabindex="0" role="button" data-d="${esc(x.d)}">${k}</span>`);
@@ -447,7 +450,7 @@ function lesson(r, i, id, plain = false) {
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
-    if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}` }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
+    if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
     fitCardSettled();
     fitObs?.disconnect(); fitObs = null; // 作答、展開、換提示後內容會變長：只往小調，保證不出現卡內捲動

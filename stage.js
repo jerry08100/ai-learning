@@ -1,44 +1,34 @@
-// 對話小劇場（使用者 2026-11-15：對話要搭配示意畫面，像敘事型教學影片，不要聲音）。
-// 2026-11-16 換成俯視角 RPG 像素圖塊（使用者選樣張 B）：每區一張圖塊拼的背景、Kenney 人物（待機 2 格＋說話 2 格）、
-// 道具查 sprite 表（emoji → 格子）；表上沒有的道具退回 emoji 畫法。素材在 assets/pixel/，由 06_設計稿/舞台美術/build_stage.py 產生。
-// 畫布是邏輯 160×60，一個邏輯像素＝整數個螢幕像素（不准非整數縮放，不然像素會糊）。
+// 對話小劇場（2026-12-03 美術全面換，照美術升級樣張第 2 版）：
+// 每區一張現代、跟主題直接相關的場景（assets/stage/scene-<區>.webp，480×270 像素格存 2 倍），講師與見習生大張半身立繪（npc-<區>.webp、me.webp），
+// 場景中間的白板由程式畫：每句台詞第三格的畫面指令畫成白板示意（道具圖示、流程箭頭、看板數字、長條圖、天平、✔✘？）；
+// 有手做示意的課（board-demos.js，以第一句台詞對應）改畫那一課專屬的動畫。素材由 06_設計稿/美術升級樣張/process3.py 產生。
 //
 // 台詞格式 ["npc"|"me", "台詞", "畫面指令"]，第三格可省略（沿用上一句的畫面）。畫面指令是空白分隔的 token：
-//   🏭  🌳☀️         一個或一串 emoji：道具排一排，彈出登場
-//   🏭>💨>🌍         用 > 串起來：流程，箭頭會流動
-//   n=1,270 公噸     大字看板；開頭是數字會從 0 數上去
-//   bar=1000,270     長條圖（最多 5 根，依序長出來）
+//   🏭  🌳☀️         一個或一串 emoji：道具排一排，依序彈出
+//   🏭>💨>🌍         用 > 串起來：流程，道具之間畫箭頭、小點沿箭頭流動
+//   n=1,270 公噸     白板上的大字；開頭是數字會從 0 數上去
+//   bar=1000,270     長條圖（最多 5 根，依序長出來）；道具數＝長條數時道具放在長條頂端
 //   tilt=-1|0|1      天平：-1 左重、0 平衡、1 右重
-//   up=💨  down=💧   從中間往上飄／往下掉的粒子
-//   ok  no  ?        蓋一個大大的 ✔／✘／？
-//   clear            清空舞台
-const T = 16, SW = 160, SH = 120; // 背景圖是 160×120；舞台平常 160×60（露出背景下半），手機會依空間調寬高
-/* <sprites> 由 06_設計稿/舞台美術/build_stage.py 產生，別手改 */
+//   up=💨  down=💧   從中間往上飄／往下掉的道具
+//   ok  no  ?        白板右上角打 ✔／✘／？
+//   t=TLS_交握        指定白板標題（底線代表空白）；不給就自動挑這句的重點詞。整格只有 t= 時沿用上一句的畫面、只換標題
+//   clear            清空白板
+import { DEMOS } from './board-demos.js';
+const T = 16;
+/* <sprites> 道具圖示表 assets/pixel/props.png（16×16 一格、每列 16 格），由 06_設計稿/舞台美術/build_stage.py 產生，別手改 */
 const PROPS = {'🎯': 0, '🌳': 1, '🌲': 2, '🧪': 3, '🐄': 4, '🪨': 5, '🔑': 6, '🍄': 7, '🌻': 8, '🌽': 9, '🥕': 10, '🐔': 11, '🐑': 12, '🧱': 13, '🪓': 14, '⛏️': 15, '🔨': 16, '🏹': 17, '🗝️': 18, '💣': 19, '🍅': 20, '🌾': 21, '🪵': 22, '🗡️': 23, '⚔️': 24, '💀': 25, '🪧': 26, '🍯': 27, '🛢': 28, '🌱': 29, '🪙': 30, '📜': 31, '🏭': 32, '💰': 33, '❓': 34, '⚡': 35, '☀️': 36, '🌍': 37, '🌐': 38, '🏛️': 39, '🏦': 40, '🌬️': 41, '💨': 42, '📈': 43, '📉': 44, '📊': 45, '🛡️': 46, '📰': 47, '💸': 48, '🚢': 49, '⚖️': 50, '📦': 51, '📅': 52, '🌊': 53, '⛽': 54, '🛢️': 55, '🕐': 56, '✅': 57, '❌': 58, '✖️': 59, '➕': 60, '📋': 61, '🌡️': 62, '🧺': 63, '🤝': 64, '👷': 65, '🏢': 66, '🌙': 67, '☢️': 68, '🔥': 69, '🏠': 70, '🔬': 71, '🔋': 72, '🚩': 73, '⚠️': 74, '🔄': 75, '🔁': 76, '🤖': 77, '🔍': 78, '🔎': 79, '📝': 80, '🔧': 81, '📏': 82, '🔢': 83, '🧠': 84, '📄': 85, '🏷️': 86, '🧩': 87, '💬': 88, '🔒': 89, '📚': 90, '✂️': 91, '📍': 92, '🔌': 93, '⏳': 94, '🔗': 95, '🖼️': 96, '👀': 97, '👤': 98, '👥': 99, '📷': 100, '🧮': 101, '✍️': 102, '🔤': 103, '⏱️': 104, '🗑️': 105, '💻': 106, '🖥️': 107, '🧾': 108, '🛒': 109, '💧': 110, '📐': 111, '🎲': 112, '🚀': 113, '💳': 114, '🕳️': 115, '➡️': 116, '🗺️': 117, '⚙️': 118, '📖': 119, '🔲': 120, '🔀': 121, '💾': 122, '🗂️': 123, '❄️': 124, '📥': 125, '🚪': 126, '🏆': 127, '🔐': 128, '📘': 129, '🧊': 130, '🍵': 131, '🎭': 132, '🚫': 133, '🆚': 134, '🧭': 135, '➗': 136, '⏰': 137, '🐢': 138, '☁️': 139, '📱': 140, '🐱': 141, '🌀': 142, '📁': 143, '💡': 144, '📣': 145, '🏗️': 146, '🗄️': 147, '📡': 148, '🛠️': 149, '➖': 150, '🏥': 151, '🧹': 152, '🗜️': 153, '🙈': 154, '🎓': 155, '🎫': 156, '🏅': 157, '📑': 158, '🌏': 159, '🔮': 160, '🪟': 161, '🧑': 162, '🧑‍💼': 163, '🆕': 164, '🔓': 165, '🎨': 166, '📤': 167, '🔔': 168, '🎬': 169, '🌫️': 170, '+': 171, '🌿': 172};
-const ACTORS = {me: 0, climate: 1, disclose: 2, inventory: 3, footprint: 4, energy: 5, renew: 6, carbon: 7, plain: 8, forest: 9, valley: 10, fort: 11, mount: 12, sea: 13, capital: 14, claude: 15};
-const SCENES = new Set(['climate', 'disclose', 'inventory', 'footprint', 'energy', 'renew', 'carbon', 'plain', 'forest', 'valley', 'fort', 'mount', 'sea', 'capital', 'claude']);
-const GLYPHS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~±²³·¹×÷αβλ—…⁰₀₁₂₃₄₅₆₇₈₉→−≈≤≥、。「」一七三上下乘九二五以份位例個倍倫假價億元克全兩八公六分列別到則前力加化十千升卜原及口只名向含告品單器噸四型報場墓增墳多夜大天失子字學室家小尺層差巴市幅年幾店度式張很後成或戰持損搖數料新方日是時普暖更最會月期杯松條業標機欄次步歲每比毫氣沼法淨減源準溫澤烷無煤燃版瓦瓩產甲略疇百的碳示秒種第筆範籃總美習股能至萬虛行西設貝資起超距轉進過道配量鍵鐘門間關零電面項類體高％（），：～", GW = "eeghhihegggieheihghhhhhhhheeihihiihhihhiiehhhkiihihhiiikhihgiggheggggggggeegeiggggfgfggkgggigihiffheiknnnnnffeffffffffninnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn";
 /* </sprites> */
-const THEME = { // 還沒有圖塊背景的區域：天空、地面兩色
-  climate: ['#79a7e8', '#84c669'], disclose: ['#79a7e8', '#c0cbdc'], inventory: ['#99d8f8', '#84c669'], footprint: ['#79a7e8', '#4e974c'],
-  energy: ['#8b9bb4', '#5a6988'], renew: ['#99d8f8', '#c6e58d'], carbon: ['#79a7e8', '#4e974c'], plain: ['#99d8f8', '#84c669'],
-  forest: ['#79a7e8', '#4e974c'], valley: ['#99d8f8', '#479f4a'], fort: ['#8b9bb4', '#5a6988'], mount: ['#8b9bb4', '#52607c'],
-  sea: ['#79a7e8', '#79a7e8'], capital: ['#c0cbdc', '#eaa56c'], claude: ['#f28462', '#bd6c4a'], net: ['#79a7e8', '#c0cbdc'],
-};
-const ACTOR_OF = { net: 'fort' }; // 沒有自己人物圖的區域借用現有人物（協定燈塔島借守護城塞的守衛）
-const C = { ink: '#3f2631', navy: '#262b44', cream: '#ebeff8', gold: '#fdbe53', orange: '#e38628', green: '#84c669' };
-const PIX = new URL('./assets/pixel/', import.meta.url);
-const IMG = new Map();
-function img(name, onload) { // 圖片只載一次；載好前先畫退路
-  let i = IMG.get(name);
-  if (!i) { i = new Image(); i.src = new URL(name, PIX).href; IMG.set(name, i); }
-  if (onload && !ok(i)) i.addEventListener('load', onload, { once: true });
-  return i;
-}
+// 各區場景裡白板的中心 x（480×270 格；白板一律 160×99、上緣 y=59，蓋在原圖白板上）
+const BOARD_X = { plain: 265, forest: 245, valley: 240, fort: 239, mount: 242, sea: 242, capital: 241, claude: 258, net: 238,
+  climate: 244, disclose: 243, inventory: 241, footprint: 264, energy: 219, renew: 241, carbon: 244 };
+const FLIP = new Set(['claude', 'disclose', 'net', 'renew', 'sea']); // 原圖朝左的講師立繪，翻成朝右（講師站左邊）
+const ART = new URL('./assets/stage/', import.meta.url), PIX = new URL('./assets/pixel/', import.meta.url);
+const BW = 160, BH = 99, SW = 480, SH = 270;
+const INK = '#26305a', BLU = '#3d5a99', TEAL = '#14837f', RED = '#c0392b', AMB = '#d98a1a', GRY = '#9aa3bd', LG = '#d3d9e8', GRN = '#3f8f5c';
+let SHEET = null;
 const ok = (i) => i && i.complete && i.naturalWidth > 0;
-const FONT = '12px "DotGothic16",monospace'; // 字表外的字才用（國旗代碼、看板缺字）
 const EMO = new Map();
-// 像素小國旗：28×18 的簡化旗樣，縮成 14×9 插在旗桿上
+// 像素小國旗：Windows 沒有國旗 emoji，28×18 的簡化旗樣縮成 14×9 插在旗桿上
 const FLAGS = {
   TW: ['#d6303d', (f) => { f('#2a4fa8', 0, 0, 14, 9); f('#fff', 5, 3, 4, 3); f('#fff', 6, 2, 2, 5); }],
   JP: ['#f6f2ea', (f, c) => { c('#d6303d', 14, 9, 5); }],
@@ -55,184 +45,274 @@ const FLAGS = {
   ES: ['#c0392b', (f) => { f('#f2c22e', 0, 4, 28, 10); }],
   US: ['#f6f2ea', (f) => { for (let i = 0; i < 18; i += 4) f('#d6303d', 0, i, 28, 2); f('#1d3a8a', 0, 0, 12, 10); }],
 };
-function flag(x, code) { // 16×16：旗桿＋14×9 旗面
+function flag(x, code) {
   const F = FLAGS[code], o = document.createElement('canvas'); o.width = 28; o.height = 18; const y = o.getContext('2d');
-  y.fillStyle = F ? F[0] : C.cream; y.fillRect(0, 0, 28, 18);
+  y.fillStyle = F ? F[0] : '#ebeff8'; y.fillRect(0, 0, 28, 18);
   if (F) F[1]((col, a, b, w, hh) => { y.fillStyle = col; y.fillRect(a, b, w, hh); }, (col, cx, cy, rr) => { y.fillStyle = col; y.beginPath(); y.arc(cx, cy, rr, 0, 7); y.fill(); });
-  x.fillStyle = C.ink; x.fillRect(1, 1, 3, 15); x.fillRect(3, 2, 13, 11);
-  x.fillStyle = '#bd6c4a'; x.fillRect(2, 2, 1, 14);
+  x.fillStyle = INK; x.fillRect(1, 1, 3, 15); x.fillRect(3, 2, 13, 11);
   x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, 28, 18, 3, 3, 12, 9);
-  if (!F) { x.fillStyle = C.ink; x.font = FONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(code, 9, 8); crisp(x, 16, 16); }
+  if (!F) { x.fillStyle = INK; x.font = '9px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(code, 9, 8); crisp(x, 16, 16); }
 }
-function crisp(x, w, h) { // 文字與 emoji 的半透明邊一律切成全有或全無，放大後才不會糊
+function crisp(x, w, h) { // emoji 半透明邊切成全有或全無，放大後才不會糊
   const d = x.getImageData(0, 0, w, h), a = d.data;
   for (let i = 3; i < a.length; i += 4) a[i] = a[i] >= 110 ? 255 : 0;
   x.putImageData(d, 0, 0);
 }
-function emoji(e) { // 退路：sprite 表沒有的道具，emoji 畫成 16×16 小圖
+function emoji(e) { // 圖示表沒有的道具：emoji 畫成 16×16 小圖
   if (EMO.has(e)) return EMO.get(e);
   const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d');
   const cp = [...e].map((ch) => ch.codePointAt(0));
-  if (cp.length === 2 && cp.every((v) => v >= 0x1F1E6 && v <= 0x1F1FF)) flag(x, cp.map((v) => String.fromCharCode(v - 0x1F1E6 + 65)).join('')); // Windows 沒有國旗 emoji
+  if (cp.length === 2 && cp.every((v) => v >= 0x1F1E6 && v <= 0x1F1FF)) flag(x, cp.map((v) => String.fromCharCode(v - 0x1F1E6 + 65)).join(''));
   else { x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '14px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif'; x.fillText(e, 8, 9); crisp(x, T, T); }
   EMO.set(e, c); return c;
 }
-const TXT = new Map();
-function text(s, color) { // 看板字：俐方體字表（glyphs.png，build_stage.py 預先畫好）逐字貼；字表沒有的字退回系統字再切邊
-  const atlas = img('glyphs.png'), k = s + ok(atlas); if (TXT.has(k)) return TXT.get(k);
-  const c = document.createElement('canvas'), x = c.getContext('2d'), chs = [...s];
-  const wOf = (ch) => { const i = GLYPHS.indexOf(ch); if (i >= 0 && ok(atlas)) return GW.charCodeAt(i) - 97; x.font = FONT; return Math.ceil(x.measureText(ch).width); };
-  c.width = Math.max(1, chs.reduce((a, ch) => a + wOf(ch), 0)); c.height = 14;
-  let px = 0;
-  for (const ch of chs) {
-    const i = GLYPHS.indexOf(ch), w = wOf(ch);
-    if (i >= 0 && ok(atlas)) x.drawImage(atlas, (i % 32) * 13, Math.floor(i / 32) * 14, w, 14, px, 0, w, 14);
-    else { const o = document.createElement('canvas'), y = o.getContext('2d'); o.width = w; o.height = 14; y.font = FONT; y.fillStyle = color; y.textBaseline = 'top'; y.fillText(ch, 0, 1); crisp(y, w, 14); x.drawImage(o, px, 0); }
-    px += w;
-  }
-  if (TXT.size > 200) TXT.clear(); TXT.set(k, c); return c;
-}
 const splitEmoji = (s) => [...new Intl.Segmenter('zh', { granularity: 'grapheme' }).segment(s)].map((g) => g.segment).filter((g) => g.trim());
 function parse(fx) {
-  const S = { items: [], flow: false, n: null, bar: null, tilt: null, up: null, down: null, mark: null };
+  const S = { items: [], flow: false, n: null, bar: null, tilt: null, up: null, down: null, mark: null, t: null };
   for (const t of String(fx || '').split(/\s+/).filter(Boolean)) {
-    const m = /^(n|bar|tilt|up|down)=(.*)$/.exec(t);
+    const m = /^(n|bar|tilt|up|down|t)=(.*)$/.exec(t);
     if (m) { const [, k, v] = m; S[k] = k === 'bar' ? v.split(',').map(Number).filter(Number.isFinite).slice(0, 5) : k === 'tilt' ? Math.sign(+v || 0) : v; }
     else if (t === 'ok' || t === 'no' || t === '?') S.mark = t;
     else if (t === 'clear') Object.assign(S, { items: [] });
     else if (t.includes('>')) { S.flow = true; S.items.push(...t.split('>').filter(Boolean).map((x) => splitEmoji(x)[0])); }
     else S.items.push(...splitEmoji(t));
   }
-  if (S.n) S.n = S.n.replace(/_/g, ' '); // n= 用底線代表空白
+  if (S.n) S.n = S.n.replace(/_/g, ' '); // n=、t= 用底線代表空白
+  if (S.t) S.t = S.t.replace(/_/g, ' ');
   return S;
 }
-export const FX_RE = /^(n|bar|tilt|up|down)=|^(ok|no|\?|clear)$/;
-
-export function makeStage(region, npcSprite, meSprite) {
-  const box = document.createElement('div'); box.className = 'lk-stage'; box.setAttribute('aria-hidden', 'true');
-  let sc = parse(''), t0 = 0, speaker = 'npc', meX = SW + 12, raf = 0, stopped = false;
-  let W = SW, H = 60, GROUND = H - 8, TOP = 0; // TOP：舞台長高時，看板與記號跟著往下，貼近道具
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; box.append(cv);
-  const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
-  // 整數倍放大：一個邏輯像素＝k 個裝置像素。寬螢幕可以多放大一級（最多超出容器 4%），手機一律往下取整，免得橫捲
-  const fit = () => {
-    const dpr = devicePixelRatio || 1, avail = (box.clientWidth - 4) * dpr; if (avail <= 0) return;
-    let k, w = SW, hgt = 60;
-    if (innerWidth >= 900) { k = Math.max(1, Math.floor(avail / SW)); if ((k + 1) * SW <= avail * 1.04) k++; }
-    else { // 手機：寬度在 136～160 間挑，讓倍率吃滿卡片寬；高度吃掉「下一張」按鈕下面的空白（最多 120）
-      k = Math.max(1, Math.floor(avail / 136)); w = Math.min(SW, Math.floor(avail / k / 2) * 2);
-      cv.style.height = `${k * 60 / dpr}px`; const nx = document.getElementById('next');
-      if (nx) hgt = Math.max(60, Math.min(SH, 60 + Math.floor((innerHeight - nx.getBoundingClientRect().bottom - 12) * dpr / k)));
-    }
-    if (w !== W || hgt !== H) { W = w; H = hgt; GROUND = H - 8; TOP = H - 60; cv.width = W; cv.height = H; g.imageSmoothingEnabled = false; if (meX < W + 12) meX = Math.min(meX, W - 14); redraw(); }
-    cv.style.width = `${k * W / dpr}px`; cv.style.height = `${k * H / dpr}px`;
+export const FX_RE = /^(n|bar|tilt|up|down|t)=|^(ok|no|\?|clear)$/;
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+// 白板標題的重點詞：這句台詞提到的本課名詞（照出現順序，放得下幾個放幾個）→「」裡的短詞 → 上一句的標題 → 這段 goal 的第一個短句
+// 名詞「人工智慧（AI）」拆成「人工智慧」「AI」各自比對；長詞優先，已被長詞蓋住的位置不再算短詞
+// 寬度以中文字計（英數、空白算半格）：標題最多 HEAD_MAX 格，超過就整個詞不放，不切半個詞（驗收第 1 輪：「負責任 AI 六原則出自 M」）
+export const headWidth = (s) => [...String(s)].reduce((w, c) => w + (/[\x20-\x7e]/.test(c) ? 0.55 : 1), 0);
+export const HEAD_MAX = 13;
+const fits = (s) => s && headWidth(s) <= HEAD_MAX;
+function termFinder(terms) {
+  const T = [...new Set((terms || []).flatMap((t) => String(t).split(/[（）()／/、]/)).map((s) => s.trim()).filter((s) => s.length >= 2 && s.length <= 14))].sort((a, b) => b.length - a.length);
+  return (text) => {
+    const lo = String(text).toLowerCase(), hit = [];
+    for (const t of T) { const k = lo.indexOf(t.toLowerCase()); if (k < 0 || hit.some(([a, b]) => k < b && k + t.length > a) || hit.some(([, , s]) => s.toLowerCase() === t.toLowerCase())) continue; hit.push([k, k + t.length, t]); }
+    let out = '';
+    for (const [, , t] of hit.sort((a, b) => a[0] - b[0]).slice(0, 3)) { const n = out ? out + '・' + t : t; if (fits(n)) out = n; else if (out) break; }
+    if (out) return out;
+    const q = /「([^」]{2,12})」/.exec(text); return q && fits(q[1]) ? q[1] : '';
   };
-  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null; if (ro) ro.observe(box);
-  const redraw = () => { if (still && t0) { frame(performance.now()); cancelAnimationFrame(raf); } }; // 動畫關掉時只畫一張，圖載好要補畫
-  const sheet = img('props.png', redraw), actors = img('actors.png', redraw), scene = SCENES.has(region) ? img(`scene-${region}.png`, redraw) : null;
-  img('glyphs.png', redraw);
-  const [sky, grd] = THEME[region] || THEME.climate;
-  const P = []; // 粒子
-  const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
-  function bg() {
-    if (ok(scene)) return void g.drawImage(scene, (SW - W) / 2, SH - H, W, H, 0, 0, W, H);
-    g.fillStyle = sky; g.fillRect(0, 0, W, TOP + 38); g.fillStyle = grd; g.fillRect(0, TOP + 38, W, 22); g.fillStyle = 'rgba(38,43,68,.25)'; g.fillRect(0, TOP + 38, W, 1);
-  }
-  function prop(e, x, y) {
-    const n = PROPS[e];
-    if (n != null && ok(sheet)) g.drawImage(sheet, (n % 16) * T, (n >> 4) * T, T, T, x, y, T, T);
-    else g.drawImage(emoji(e), x, y);
-  }
-  function actor(who, x, talking, t, flip) {
-    const n = ACTORS[who === 'me' ? 'me' : ACTOR_OF[region] || region] ?? ACTORS.climate, f = talking ? 2 + (Math.floor(t / 160) % 2) : Math.floor(t / 600) % 2;
-    g.save(); if (flip) { g.translate(x * 2, 0); g.scale(-1, 1); }
-    if (ok(actors)) g.drawImage(actors, f * T, n * T, T, T, x - 8, GROUND - T, T, T);
-    else g.drawImage(who === 'me' ? meSprite : npcSprite, x - 8, GROUND - T, T, T);
-    g.restore();
-    if (talking) { // 頭上的對話泡泡，三個點輪流亮
-      const by = GROUND - T - 9, bx = x - 5;
-      g.fillStyle = C.ink; g.fillRect(bx - 1, by - 1, 13, 8); g.fillRect(bx + 4, by + 7, 3, 2);
-      g.fillStyle = C.cream; g.fillRect(bx, by, 11, 6); g.fillRect(bx + 5, by + 6, 1, 1);
-      const ph = Math.floor(t / 220) % 3; for (let d = 0; d < 3; d++) { g.fillStyle = d === ph ? C.ink : '#8b9bb4'; g.fillRect(bx + 2 + d * 3, by + 2, 2, 2); }
-    }
-  }
-  const chart = () => sc.bar && sc.bar.length > 1 && sc.bar.length === sc.items.length; // 道具數＝長條數：每根長條頂端放對應道具
-  function chevron(x, y, ph) { // 流程箭頭：白色 > 加墨色影子，往右一格一格走
-    const pts = [[0, 0], [1, 1], [2, 2], [1, 3], [0, 4]], dx = ph % 2;
-    g.fillStyle = C.ink; for (const [a, b] of pts) g.fillRect(x + a + dx, y + b + 1, 2, 1);
-    g.fillStyle = C.cream; for (const [a, b] of pts) g.fillRect(x + a + dx, y + b, 2, 1);
-  }
-  function props(t) {
-    const k = t - t0, n = sc.items.length; if (!n || chart()) return;
-    const side = sc.bar || sc.tilt != null, span = side ? 60 : W - 48, cx = side ? Math.round(W * 0.325) : W / 2;
-    const rows = n * T + (n - 1) * 2 > span ? 2 : 1, per = Math.ceil(n / rows);
-    const gap = Math.max(0, Math.min(sc.flow ? 8 : 4, Math.floor((span - per * T) / Math.max(1, per - 1))));
-    sc.items.forEach((e, i) => {
-      const r = Math.floor(i / per), j = i - r * per, cnt = Math.min(per, n - r * per), x0 = Math.round(cx - (cnt * T + (cnt - 1) * gap) / 2);
-      const a = ease((k - i * 140) / 320); if (a <= 0) return;
-      const x = x0 + j * (T + gap), y = GROUND - T - (rows - 1 - r) * 18 - Math.round((1 - a) * 6);
-      g.globalAlpha = a < 0.5 ? 0.5 : 1; prop(e, x, y); g.globalAlpha = 1;
-      if (sc.flow && j < cnt - 1 && a >= 1 && gap >= 5) chevron(x + T + Math.floor((gap - 4) / 2), y + 5, Math.floor(k / 260));
-    });
-  }
-  const COLS = [C.gold, '#43e1b3', '#79a7e8', C.orange, C.green];
-  function bars(t) {
-    const v = sc.bar; if (!v || !v.length) return; const k = t - t0, ch = chart(), mx = Math.max(...v.map(Math.abs), 1e-9);
-    const bw = ch ? 10 : 8, gap = ch ? 14 : 4, total = v.length * bw + (v.length - 1) * gap, x0 = Math.round((sc.items.length && !ch ? W - 48 : W / 2) - total / 2), hmax = (ch ? 18 : 24) - (sc.n ? 6 : 0);
-    v.forEach((val, i) => {
-      const hgt = Math.max(1, Math.round(ease((k - i * 150) / 500) * hmax * Math.abs(val) / mx)), x = x0 + i * (bw + gap), top = GROUND - hgt;
-      g.fillStyle = C.ink; g.fillRect(x - 1, top - 1, bw + 2, hgt + 1);
-      g.fillStyle = COLS[i % 5]; g.fillRect(x, top, bw, hgt); g.fillStyle = 'rgba(235,239,248,.45)'; g.fillRect(x, top, 2, hgt);
-      if (ch) prop(sc.items[i], x + bw / 2 - 8, top - T - 2);
-    });
-  }
-  function balance(t) {
-    if (sc.tilt == null) return; const k = t - t0, sl = ease(k / 600) * sc.tilt * 0.2, cx = sc.items.length ? W - 48 : W / 2, cy = GROUND - 22;
-    g.fillStyle = C.ink; g.fillRect(cx - 2, cy - 1, 4, 23); g.fillRect(cx - 7, GROUND - 3, 14, 3); g.fillStyle = C.gold; g.fillRect(cx - 1, cy, 2, 21); g.fillRect(cx - 6, GROUND - 2, 12, 1);
-    for (let dx = -20; dx <= 20; dx++) { const y = cy + Math.round(dx * sl); g.fillStyle = C.ink; g.fillRect(cx + dx, y - 1, 1, 4); g.fillStyle = C.gold; g.fillRect(cx + dx, y, 1, 2); }
-    for (const s of [-1, 1]) {
-      const px = cx + s * 19, py = cy + Math.round(s * 19 * sl);
-      g.fillStyle = C.ink; g.fillRect(px, py + 2, 1, 5); g.fillRect(px - 6, py + 7, 13, 3);
-      g.fillStyle = s < 0 ? C.orange : C.green; g.fillRect(px - 5, py + 8, 11, 1);
-    }
-  }
-  function board(t) {
-    if (!sc.n) return; const k = t - t0, m = /^([\d,.]+)(.*)$/.exec(sc.n);
-    let txt = sc.n;
-    if (m) { const num = +m[1].replace(/,/g, ''), dec = (m[1].split('.')[1] || '').length; txt = (num * ease(k / 900)).toLocaleString('zh-TW', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[2]; }
-    const full = text(sc.n, C.cream), lines = full.width > W - 12 && txt.includes(' ') ? split(txt) : [txt]; // 太長就拆兩行
-    const ws = lines.map((s) => text(s, C.cream)), w = Math.min(W - 4, Math.max(...ws.map((c) => c.width), lines.length > 1 ? 0 : full.width) + 8), hh = 13 * lines.length + 3;
-    const x = Math.round(W / 2 - w / 2), y = TOP + (sc.items.length || sc.bar || sc.tilt != null ? 2 : 12);
-    g.fillStyle = C.ink; g.fillRect(x - 1, y - 1, w + 2, hh + 2); g.fillStyle = C.navy; g.fillRect(x, y, w, hh); g.fillStyle = C.gold; g.fillRect(x, y + hh - 1, w, 1);
-    ws.forEach((c, i) => g.drawImage(c, Math.round(W / 2 - c.width / 2), y + 1 + i * 13));
-  }
-  const split = (s) => { const mid = s.length / 2; let best = -1; for (let i = 0; i < s.length; i++) if (s[i] === ' ' && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i; return [s.slice(0, best), s.slice(best + 1)]; };
-  function particles() {
-    for (const [key, dir] of [['up', -1], ['down', 1]]) if (sc[key] && Math.random() < 0.05) P.push({ e: splitEmoji(sc[key])[0] || '•', x: Math.round(W / 2 - 24 + Math.random() * 48), y: dir < 0 ? GROUND - 18 : TOP + 2, v: dir * (0.2 + Math.random() * 0.25), life: 1 });
-    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.y += p.v; p.life -= 0.012; if (p.life <= 0) { P.splice(i, 1); continue; } g.globalAlpha = p.life > 0.35 ? 1 : 0.5; prop(p.e, p.x, Math.round(p.y)); }
-    g.globalAlpha = 1;
-  }
-  function mark(t) {
-    if (!sc.mark) return; const a = ease((t - t0 - 250) / 300); if (a <= 0) return;
-    prop({ ok: '✅', no: '❌', '?': '❓' }[sc.mark], W / 2 + 26, TOP + 16 - Math.round((1 - a) * 8));
-  }
-  function frame(t) {
-    if (stopped || !box.isConnected && t0 && t - t0 > 1000) { stopped = true; if (ro) ro.disconnect(); return; }
-    bg();
-    if (meX > W - 14) meX = Math.max(W - 14, meX - 1); // 見習生走進場
-    balance(t); bars(t); props(t); particles(); mark(t); board(t);
-    actor('npc', 14, speaker === 'npc', t, false); actor('me', Math.round(meX), speaker === 'me', t, true);
-    raf = requestAnimationFrame(frame);
-  }
+}
+const goalHead = (g) => { const s = String(g || '').replace(/^(解說|說明|講解|介紹|釐清|帶出|點出|講清楚|讓學員(知道|理解)?)\s*/, '').split(/[，。；：:、（]/)[0].trim(); return fits(s) ? s : ''; };
+// 整段台詞每句的白板狀態（畫面指令沿用上一句）與標題；stage 與 tools/scan-board-heads.mjs 共用
+export function boardPlan(lines, goal = '', terms = []) {
+  const find = termFinder(terms); let sc = parse(''), last = '';
+  return lines.map(([, text, fx]) => {
+    if (fx != null && fx !== '') { const p = parse(fx); sc = /^\s*(t=\S+\s*)+$/.test(fx) ? { ...sc, t: p.t } : p; }
+    const kw = (fits(sc.t) && sc.t) || find(text) || last || goalHead(goal); last = kw;
+    return { sc, head: !sc.n && !sc.bar && sc.tilt == null && sc.items.length <= 2 ? kw : '' };
+  });
+}
+
+// 線上 v124（e275d3e）對話卡的字級：卡片內容區放「標題＋整數倍放大的 16:6 舞台＋對話框（名字一行、最長一句、提示列）」，
+// world.js fitCard 二分找放得下的最大卡片字級（18px～上限），對話框字＝它的 1.111 倍。這裡用隱形的 v124 樣式對話框照算一次。
+// 40＝v124 卡片上下內距、16 與 0.97 同 fitCard；寬度扣回 v124 左右內距 20px，換行跟線上版一樣
+function v124Font(box, card, title, name, longest) {
+  const cs = getComputedStyle(card), dpr = devicePixelRatio || 1, ih = innerHeight;
+  const avail = (card.clientHeight - 40 - card.firstElementChild.offsetHeight - 16) * 0.97, bw0 = box.clientWidth + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) - 40;
+  const sh = title ? Math.min(ih - 525, ih * 0.38) : Math.min(ih - 480, ih * 0.4), top = Math.round(Math.min(64, 40 * Math.max(1, Math.min(innerWidth / 1500, ih / 800))));
+  const p = document.createElement('div'); p.setAttribute('aria-hidden', 'true');
+  p.style.cssText = `position:absolute;left:0;top:0;width:${bw0}px;visibility:hidden;pointer-events:none`;
+  p.innerHTML = (title ? `<h3 class="lk-h">${title}</h3>` : '') + `<div class="lk-bub"><div class="who">${esc(name)}</div><div class="lk-tw"><div class="lk-ghost">${longest}</div></div><div class="lk-foot"><span class="nx">▼ 點畫面任何地方、按空白鍵或 → 繼續</span></div></div>`;
+  box.append(p);
+  const ok = (F) => { p.style.fontSize = F + 'px'; const sw = Math.min(bw0, 44 * F, Math.max(360, sh * 2.667)); let k = Math.max(1, Math.floor((sw - 4) * dpr / 160)); if ((k + 1) * 160 <= (sw - 4) * dpr * 1.04) k++;
+    return p.offsetHeight + k * 60 / dpr + 4 + 12 <= avail; };
+  let lo = 18, hi = top; for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+  p.remove(); return Math.floor(lo);
+}
+
+// region：區域 id；lines：這段 talk 的台詞（找手做示意用）
+export function makeStage(region, { lines = [], goal = '', terms = [] } = {}) {
+  const PLAN = boardPlan(lines, goal, terms);
+  const npcName = BOARD_X[region] ? region : 'mount', bx = BOARD_X[npcName];
+  const el = document.createElement('div'); el.className = 'lk-stage';
+  el.innerHTML = `<div class="st-view"><div class="st-pic" aria-hidden="true" style="--bc:${(bx / SW).toFixed(4)}">
+    <div class="st-world"><div class="st-scene" style="transform-origin:${(bx / SW * 100).toFixed(2)}% 40%">
+      <img class="st-bg" src="${new URL(`scene-${npcName}.webp`, ART).href}" alt="">
+      <div class="st-board" style="left:${((bx - BW / 2) / SW * 100).toFixed(3)}%"><canvas width="${BW}" height="${BH}"></canvas><div class="st-lbl"></div></div>
+    </div><canvas class="st-fx" width="${SW}" height="${SH}"></canvas></div>
+    <div class="st-pt npc${FLIP.has(npcName) ? ' flip' : ''}"><img src="${new URL(`npc-${npcName}.webp`, ART).href}" alt=""></div>
+    <div class="st-pt me"><img src="${new URL('me.webp', ART).href}" alt=""></div></div></div>`;
+  const $ = (s) => el.querySelector(s), world = $('.st-world'), scene = $('.st-scene'), fxc = $('.st-fx'), lbl = $('.st-lbl'), ptN = $('.st-pt.npc'), ptM = $('.st-pt.me');
+  const bd = $('.st-board canvas').getContext('2d'), fx = fxc.getContext('2d'); bd.imageSmoothingEnabled = false;
+  if (!SHEET) { SHEET = new Image(); SHEET.src = new URL('props.png', PIX).href; }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- 白板畫筆（160×99 像素格）----
+  const R = (x, y, w, h, c) => { bd.fillStyle = c; bd.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+  const F = (x, y, w, h, c, t = 1) => { R(x, y, w, t, c); R(x, y + h - t, w, t, c); R(x, y, t, h, c); R(x + w - t, y, t, h, c); };
+  function Ln(x0, y0, x1, y1, c, dash = 0) { x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy, n = 0; bd.fillStyle = c;
+    for (;;) { if (!dash || (n++ % (dash * 2)) < dash) bd.fillRect(x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } } }
+  function Arrow(x0, y0, x1, y1, c) { Ln(x0, y0, x1, y1, c); const a = Math.atan2(y1 - y0, x1 - x0);
+    for (const d of [2.5, -2.5]) Ln(x1, y1, x1 - 4 * Math.cos(a + d / 3.2), y1 - 4 * Math.sin(a + d / 3.2), c); }
+  function Circ(cx, cy, r, c, fill) { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) { const d = Math.hypot(x, y); if (fill ? d <= r + 0.3 : Math.abs(d - r) < 0.6) R(cx + x, cy + y, 1, 1, c); } }
+  const K = { R, F, Ln, Arrow, Circ, INK, BLU, TEAL, RED, AMB, GRY, LG };
+  const icon = (e, x, y, s = 1) => { const n = PROPS[e]; x = Math.round(x); y = Math.round(y);
+    if (n != null && ok(SHEET)) bd.drawImage(SHEET, (n % 16) * T, (n >> 4) * T, T, T, x, y, T * s, T * s); else bd.drawImage(emoji(e), x, y, T * s, T * s); };
+  const demos = lines.length && DEMOS[lines[0][1]]?.(K);
+
+  // ---- 通用示意：照畫面指令畫 ----
+  let sc = parse(''), nEl = null, head = ''; const P = [];
+  const chart = () => sc.bar && sc.bar.length > 1 && sc.bar.length === sc.items.length;
+  function items(k) {
+    const n = sc.items.length; if (!n || chart()) return;
+    const side = sc.bar || sc.tilt != null, span = side ? 74 : 148, cx = side ? 42 : 80, cy = sc.n ? 64 : head ? 64 : 54;
+    const s = n * 32 + (n - 1) * (sc.flow ? 12 : 6) <= span ? 2 : 1, sz = T * s;
+    const rows = n * sz + (n - 1) * 4 > span ? 2 : 1, per = Math.ceil(n / rows);
+    const gap = Math.max(2, Math.min(sc.flow ? 14 : 6, Math.floor((span - per * sz) / Math.max(1, per - 1))));
+    sc.items.forEach((e, i) => {
+      const r = Math.floor(i / per), j = i - r * per, cnt = Math.min(per, n - r * per), x0 = cx - (cnt * sz + (cnt - 1) * gap) / 2;
+      const a = ease((k - 0.25 - i * 0.14) / 0.32); if (a <= 0) return;
+      const x = x0 + j * (sz + gap), y = cy - (rows * sz + (rows - 1) * 4) / 2 + r * (sz + 4) + (1 - a) * 6;
+      bd.globalAlpha = a < 0.5 ? 0.5 : 1; icon(e, x, y, s); bd.globalAlpha = 1;
+      if (sc.flow && j < cnt - 1 && a >= 1 && gap >= 6) { const ax = x + sz + 1, ay = Math.round(y + sz / 2); Arrow(ax, ay, ax + gap - 3, ay, AMB); R(ax + Math.floor((k * 6) % (gap - 3)), ay - 1, 2, 3, AMB); }
+    });
+  }
+  const COLS = [TEAL, AMB, BLU, RED, GRN];
+  function bars(k) {
+    const v = sc.bar; if (!v || !v.length) return; const ch = chart(), mx = Math.max(...v.map(Math.abs), 1e-9);
+    const bw = ch ? 14 : 10, gap = ch ? 12 : 5, total = v.length * bw + (v.length - 1) * gap, x0 = Math.round((sc.items.length && !ch ? 120 : 80) - total / 2), base = 90, hmax = (ch ? 34 : 44) - (sc.n ? 10 : 0);
+    R(x0 - 4, base, total + 8, 1, INK);
+    v.forEach((val, i) => {
+      const hgt = Math.max(1, Math.round(ease((k - 0.3 - i * 0.15) / 0.5) * hmax * Math.abs(val) / mx)), x = x0 + i * (bw + gap), top = base - hgt;
+      R(x, top, bw, hgt, COLS[i % 5]); F(x, top, bw, hgt, INK); R(x + 1, top + 1, 2, Math.max(0, hgt - 2), 'rgba(255,255,255,.45)');
+      if (ch) icon(sc.items[i], x + bw / 2 - 8, top - T - 2);
+    });
+  }
+  function balance(k) {
+    if (sc.tilt == null) return; const sl = ease(k / 0.6) * sc.tilt * 0.2, cx = sc.items.length ? 118 : 80, cy = 62;
+    R(cx - 1, cy, 3, 28, INK); R(cx - 9, 89, 19, 2, INK);
+    for (let dx = -30; dx <= 30; dx++) R(cx + dx, cy + Math.round(dx * sl), 1, 2, INK);
+    for (const s of [-1, 1]) {
+      const px = cx + s * 28, py = cy + Math.round(s * 28 * sl);
+      Ln(px, py + 2, px - 7, py + 10, GRY); Ln(px, py + 2, px + 7, py + 10, GRY);
+      R(px - 9, py + 10, 19, 3, s < 0 ? AMB : TEAL); F(px - 9, py + 10, 19, 3, INK);
+    }
+  }
+  function particles() {
+    for (const [key, dir] of [['up', -1], ['down', 1]]) if (sc[key] && Math.random() < 0.05) P.push({ e: splitEmoji(sc[key])[0] || '•', x: 60 + Math.random() * 40, y: dir < 0 ? 80 : 16, v: dir * (0.2 + Math.random() * 0.25), life: 1 });
+    for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; p.y += p.v; p.life -= 0.012; if (p.life <= 0) { P.splice(i, 1); continue; } bd.globalAlpha = p.life > 0.35 ? 1 : 0.5; icon(p.e, p.x, p.y); }
+    bd.globalAlpha = 1;
+  }
+  function mark(k) { // 右上角大大的 ✔／✘（？用文字）
+    const a = ease((k - 0.5) / 0.3); if (!sc.mark || sc.mark === '?' || a <= 0) return; const [x, y] = markXY(), s = Math.round(9 * a);
+    if (sc.mark === 'ok') for (let w = 0; w < 3; w++) { Ln(x - s, y + w, x - s / 3, y + s * 0.7 + w, GRN); Ln(x - s / 3, y + s * 0.7 + w, x + s, y - s * 0.7 + w, GRN); }
+    else for (let w = 0; w < 3; w++) { Ln(x - s + w, y - s, x + s + w, y + s, RED); Ln(x + s + w, y - s, x - s + w, y + s, RED); }
+  }
+  function nLabel(k) { // 看板數字從 0 數上去
+    if (!nEl) return; const m = /^([\d,.]+)(.*)$/.exec(sc.n); if (!m) return;
+    const num = +m[1].replace(/,/g, ''), dec = (m[1].split('.')[1] || '').length;
+    // 原文沒寫逗號的 4～5 位整數（年份、編號、ISO 14067 這類標準號）不加千分位；原文有逗號或 6 位以上才分位
+    const group = m[1].includes(',') || m[1].split('.')[0].length > 5;
+    nEl.textContent = (num * ease(k / 0.9)).toLocaleString('zh-TW', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: group }) + m[2];
+  }
+  const label = (x, y, s, c = '', d = 0) => `<span class="${c}" style="left:${(x / BW * 100).toFixed(2)}%;top:${(y / BH * 100).toFixed(2)}%;animation-delay:${d}s">${esc(s)}</span>`;
+  let demo = null, t0 = 0, cur = 0;
+  // 指令單薄（只有 0～2 個道具或只有 ✔✘？，沒有數字、長條、天平）時，白板上方寫這句的重點詞當標題，看畫面就知道在講什麼
+  const markXY = () => (!head ? [138, 22] : sc.items.length ? [138, 64] : [80, 64]);
+  // 白板字一律收在白板框內：量到超出左右邊就往內推，比白板還寬就等比縮小（驗收第 1 輪：CNN 動畫字出框）
+  function keepIn() {
+    const B = lbl.getBoundingClientRect(); if (!B.width) return; const pad = B.width * 0.02;
+    for (const sp of lbl.children) {
+      let r = sp.getBoundingClientRect(); if (r.width > B.width - 2 * pad) { sp.style.fontSize = parseFloat(getComputedStyle(sp).fontSize) * (B.width - 2 * pad) / r.width + 'px'; r = sp.getBoundingClientRect(); }
+      const dx = r.left < B.left + pad ? B.left + pad - r.left : r.right > B.right - pad ? B.right - pad - r.right : 0;
+      if (dx) sp.style.left = `calc(${sp.style.left} + ${dx.toFixed(1)}px)`;
+    }
+  }
+  function setBoard(i) {
+    cur = i; demo = demos && demos[i]; t0 = performance.now();
+    if (demo) { lbl.innerHTML = demo.labels.map((a) => label(...a)).join(''); lbl.className = 'st-lbl demo'; nEl = null; keepIn(); return; }
+    const p = PLAN[i] || PLAN[PLAN.length - 1] || { sc: parse(''), head: '' };
+    if (p.sc !== sc) { sc = p.sc; P.length = 0; }
+    const hasN = !!sc.n, side = sc.items.length || sc.bar || sc.tilt != null;
+    head = p.head;
+    const [mx, my] = markXY();
+    lbl.className = 'st-lbl';
+    lbl.innerHTML = (head ? label(80, 20, head, headWidth(head) > 9.5 ? 'k long' : 'k', 0) : '') + (hasN ? label(80, side ? 20 : 50, sc.n, 'n', 0.2) : '') + (sc.mark === '?' ? label(mx, my + 2, '？', 'qm', 0.5) : '');
+    nEl = hasN ? lbl.querySelector('.n') : null; nLabel(9); keepIn(); nLabel(still ? 9 : 0); // 用最終數字量寬度，再從 0 數上去
+  }
+  function drawBoard(now) {
+    const k = still ? 30 : (now - t0) / 1000;
+    bd.clearRect(0, 0, BW, BH);
+    bd.save(); bd.beginPath(); bd.rect(0, 0, BW * Math.min(1, k / 0.35), BH); bd.clip(); // 換句時由左往右畫上
+    if (demo) demo.draw(k); else { balance(k); bars(k); items(k); particles(); mark(k); nLabel(k); }
+    bd.restore();
+  }
+
+  // ---- 光影：窗光、太陽暈、光塵（與背景同一像素格 480×270）；滑鼠移動有一點視差 ----
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const motes = Array.from({ length: 36 }, () => ({ x: rnd(0, 300), y: rnd(20, SH), v: rnd(0.03, 0.1), ph: rnd(0, 6.28), s: Math.random() < 0.2 ? 2 : 1 }));
+  let px = 0, py = 0, tx = 0, ty = 0;
+  const pic = $('.st-pic');
+  pic.addEventListener('pointermove', (e) => { const r = pic.getBoundingClientRect(); tx = (e.clientX - r.left) / r.width - 0.5; ty = (e.clientY - r.top) / r.height - 0.5; });
+  pic.addEventListener('pointerleave', () => { tx = ty = 0; });
+  function light(s) {
+    fx.clearRect(0, 0, SW, SH); fx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 4; k++) {
+      const x0 = -30 + k * 34, a = 0.05 + 0.03 * Math.sin(s * 0.45 + k * 1.9), w = 14 + (k % 2) * 12;
+      const g = fx.createLinearGradient(x0, 0, x0 + 230, SH); g.addColorStop(0, `rgba(255,214,150,${a * 1.7})`); g.addColorStop(0.75, `rgba(255,214,150,${a * 0.45})`); g.addColorStop(1, 'rgba(255,214,150,0)');
+      fx.fillStyle = g; fx.beginPath(); fx.moveTo(x0, 0); fx.lineTo(x0 + w, 0); fx.lineTo(x0 + w + 260, SH); fx.lineTo(x0 + 220, SH); fx.fill();
+    }
+    const sun = fx.createRadialGradient(20, 40, 0, 20, 40, 200); sun.addColorStop(0, 'rgba(255,210,140,.25)'); sun.addColorStop(1, 'rgba(255,210,140,0)'); fx.fillStyle = sun; fx.fillRect(0, 0, SW, SH);
+    motes.forEach((m) => {
+      if (!still) { m.y -= m.v; m.x += Math.sin(s * 0.6 + m.ph) * 0.08; if (m.y < 10) { m.y = SH; m.x = rnd(0, 300); } }
+      fx.fillStyle = `rgba(255,228,180,${0.3 + 0.45 * Math.max(0, Math.sin(s * 1.6 + m.ph))})`; fx.fillRect(Math.round(m.x), Math.round(m.y), m.s, m.s);
+    });
+    fx.globalCompositeOperation = 'source-over';
+    const v = fx.createRadialGradient(SW / 2, SH * 0.42, SH * 0.38, SW / 2, SH * 0.5, SW * 0.62); v.addColorStop(0, 'rgba(8,10,24,0)'); v.addColorStop(1, 'rgba(8,10,24,.4)'); fx.fillStyle = v; fx.fillRect(0, 0, SW, SH);
+  }
+  let raf = 0, stopped = false;
+  function frame(now) {
+    if (stopped) return;
+    if (!el.isConnected && t0 && now - t0 > 1000) { stopped = true; return; }
+    const s = now / 1000, ax = tx + (still ? 0 : Math.sin(s * 0.13) * 0.15), ay = ty + (still ? 0 : Math.sin(s * 0.09) * 0.1);
+    px += (ax - px) * 0.04; py += (ay - py) * 0.04;
+    scene.style.transform = `scale(var(--zoom, 1.2)) translate(${(-px * 1.1).toFixed(3)}%, ${(-py * 0.7).toFixed(3)}%)`;
+    ptN.style.translate = ptM.style.translate = `${(-px * 1.6).toFixed(3)}% 0`;
+    drawBoard(now); light(s);
+    raf = still ? 0 : requestAnimationFrame(frame);
+  }
+  if (still) SHEET.addEventListener('load', () => frame(performance.now()), { once: true });
   return {
-    el: box,
-    say(who, fx) { // 換一句台詞：有畫面指令就換場景，沒有就沿用
-      speaker = who; if (fx != null && fx !== '') { sc = parse(fx); P.length = 0; }
-      t0 = performance.now();
-      if (still) { t0 -= 5000; meX = W - 14; cancelAnimationFrame(raf); frame(performance.now()); cancelAnimationFrame(raf); }
-      else if (!raf) raf = requestAnimationFrame(frame);
+    el,
+    host: $('.st-view'), // 對話框放這裡：電腦版疊在場景下方、手機版接在場景下面
+    say(who, i) { // 換一句台詞：誰在講（亮起來）、白板換成這句的示意（事先排好的 PLAN[i]）
+      ptN.classList.toggle('on', who !== 'me'); ptM.classList.toggle('on', who === 'me');
+      setBoard(i);
+      if (still) frame(performance.now()); else if (!raf) raf = requestAnimationFrame(frame);
     },
-    stop() { stopped = true; cancelAnimationFrame(raf); if (ro) ro.disconnect(); },
+    // 電腦版（驗收第 2 輪：對話框疊在場景上會蓋到人物的臉）：對話框放在場景下方，不疊在場景上（同線上 v124 的排法）。
+    // 字級照 v124 對話卡的算法（v124Font），保證不小於線上版；場景高度＝卡片可用高度 − 對話框高度，寬度在 3.2～4.2 倍高之間（白板夠大、兩個人物離白板夠遠）。
+    // 量對話框高度時先放一顆「重看」鈕，最後一句多出按鈕時場景不會跳。
+    fit(row, names = [], longest = '') {
+      row.style.fontSize = ''; const pic = $('.st-pic'), box = el.parentElement, card = el.closest('#card');
+      pic.style.removeProperty('--ph'); pic.style.removeProperty('--pw');
+      if (matchMedia('(min-width:900px)').matches && row.isConnected && box && card && el.clientHeight) {
+        row.style.fontSize = v124Font(box, card, box.querySelector(':scope > .lk-h')?.innerHTML, names[0] || '', longest) * 1.111 + 'px';
+        const foot = row.querySelector('.lk-foot'), probe = foot && !foot.querySelector('.lk-replay') ? foot.appendChild(Object.assign(document.createElement('button'), { className: 'lk-replay', textContent: '↻ 重看' })) : null;
+        const W0 = el.clientWidth, H = Math.max(100, Math.min(el.clientHeight - row.offsetHeight - 8, W0 / 2.4));
+        pic.style.setProperty('--ph', Math.floor(H) + 'px'); pic.style.setProperty('--pw', Math.floor(Math.min(W0, 4.2 * H, Math.max(3.2 * H, 840))) + 'px');
+        probe?.remove();
+      } else if (row.isConnected && card && el.clientHeight) {
+        // 手機（驗收第 3 輪：390 最後一句重看鈕被底部上一張／下一張蓋住、頁面要捲）：先擺出「（對話結束）＋重看」的樣子量整頁，超出視窗多少，場景就矮多少；字級不動
+        const foot = row.querySelector('.lk-foot'), nx = foot?.querySelector('.nx'), t0 = nx?.textContent, probe = foot && !foot.querySelector('.lk-replay') ? foot.appendChild(Object.assign(document.createElement('button'), { className: 'lk-replay', textContent: '↻ 重看' })) : null;
+        if (probe && nx) nx.textContent = '（對話結束）';
+        // 場景太高時白板（放大 1.45 倍）會比場景寬、左右被切（414×896）：高度不超過寬 ×1.12
+        const H0 = pic.offsetHeight, over = document.documentElement.scrollHeight - innerHeight, H = Math.min(H0 - Math.max(0, over), pic.clientWidth * 1.12);
+        if (H < H0) pic.style.setProperty('--ph', Math.floor(Math.max(140, H)) + 'px');
+        if (probe) { probe.remove(); if (nx) nx.textContent = t0; }
+      }
+      setBoard(cur); // 尺寸變了，白板字重新量、收進框內
+    },
+    stop() { stopped = true; cancelAnimationFrame(raf); },
   };
 }

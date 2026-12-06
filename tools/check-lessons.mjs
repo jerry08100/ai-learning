@@ -1,6 +1,7 @@
 // 檢查互動關卡資料（earth-lessons.json、ai-lessons.json）：格式、算式、對到的知識點存在。用法：node tools/check-lessons.mjs
 import { readFileSync } from 'node:fs';
 import { validate } from '../lessonkit.js';
+import { headWidth, HEAD_MAX } from '../stage.js';
 const rd = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
 const notes = new Set([...rd('earth-notes.json').map((n) => n.id), ...rd('knowledge.json').notes.map((n) => n.id), ...rd('claude-notes.json').map((n) => n.id), ...rd('net-notes.json').map((n) => n.id)]);
 const fail = []; let total = 0;
@@ -21,6 +22,11 @@ for (const [nf, qf] of [['claude-notes.json', 'claude-quiz.json'], ['net-notes.j
   }
   for (const id of N) { if (!AL[id]) fail.push(`${nf}: ${id} 沒有互動課`); if (!used.has(id)) fail.push(`${nf}: ${id} 沒有題目`); }
 }
+// 對話白板標題 t=：寬度以中文字計（英數半格），超過 HEAD_MAX 白板放不下（驗收第 1 輪：標題被切半句）
+let tCount = 0;
+for (const f of ['earth-lessons.json', 'ai-lessons.json']) for (const [id, l] of Object.entries(rd(f))) for (const [i, b] of (l.blocks || []).entries()) if (b.type === 'talk')
+  for (const [j, ln] of (b.lines || []).entries()) for (const tk of String(ln[2] || '').split(/\s+/)) { const m = /^t=(.+)$/.exec(tk); if (!m) continue; tCount++;
+    const w = headWidth(m[1].replace(/_/g, ' ')); if (w > HEAD_MAX) fail.push(`${f}: ${id} 第 ${i + 1} 張第 ${j + 1} 句 t=${m[1]} 寬 ${w.toFixed(1)}，超過 ${HEAD_MAX}`); }
 for (const x of fail) console.log('FAIL ' + x);
-console.log(fail.length ? `FAIL ${fail.length} 筆` : `PASS 關卡 ${total} 則`);
+console.log(fail.length ? `FAIL ${fail.length} 筆` : `PASS 關卡 ${total} 則、白板標題 t= ${tCount} 個（≤ ${HEAD_MAX} 字寬）`);
 process.exit(fail.length ? 1 : 0);
