@@ -21,7 +21,7 @@ const PROPS = {'🎯': 0, '🌳': 1, '🌲': 2, '🧪': 3, '🐄': 4, '🪨': 5,
 // 各區場景裡白板的中心 x（480×270 格；白板一律 160×99、上緣 y=59，蓋在原圖白板上）
 const BOARD_X = { plain: 265, forest: 245, valley: 240, fort: 239, mount: 242, sea: 242, capital: 241, claude: 258, net: 238,
   climate: 244, disclose: 243, inventory: 241, footprint: 264, energy: 219, renew: 241, carbon: 244 };
-const FLIP = new Set(['claude', 'disclose', 'net', 'renew', 'sea']); // 原圖朝左的講師立繪，翻成朝右（講師站左邊）
+const FLIP = new Set(['capital', 'claude', 'disclose', 'forest', 'net', 'plain']); // 原圖朝左的講師立繪，翻成朝右（講師站左邊）
 const ART = new URL('./assets/stage/', import.meta.url), PIX = new URL('./assets/pixel/', import.meta.url);
 const BW = 160, BH = 99, SW = 480, SH = 270;
 const INK = '#26305a', BLU = '#3d5a99', TEAL = '#14837f', RED = '#c0392b', AMB = '#d98a1a', GRY = '#9aa3bd', LG = '#d3d9e8', GRN = '#3f8f5c';
