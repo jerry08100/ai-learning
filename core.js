@@ -135,12 +135,37 @@ export function toMarkdown(questions, progress, title = 'iPAS 筆記') {
 
 // 世界地圖進度跨裝置合併（v119）：不互蓋，兩邊取聯集——知識點取較新的一筆、試煉通過取較早的時間；
 // 任一邊按過「清除進度」(resetAt) 就丟掉比它舊的紀錄，免得被另一台的舊進度救回來。cur（勇者位置）以本機為準。
+// rv（複習清單）跟 notes 同規則：每題取較新的一筆，答對移除留 ok:1 當記號，另一台的舊「待複習」才不會把它加回來。
 export function mergeWorld(local = {}, remote = {}) {
-  const r = Math.max(local.resetAt || 0, remote.resetAt || 0), out = { notes: {}, passed: {}, cur: local.cur || remote.cur };
+  const r = Math.max(local.resetAt || 0, remote.resetAt || 0), out = { notes: {}, passed: {}, rv: {}, cur: local.cur || remote.cur };
   if (r) out.resetAt = r;
   for (const s of [local, remote]) {
-    for (const [id, v] of Object.entries(s.notes || {})) if ((v?.t || 0) >= r && (!out.notes[id] || (v.t || 0) > (out.notes[id].t || 0))) out.notes[id] = v;
+    for (const f of ['notes', 'rv']) for (const [id, v] of Object.entries(s[f] || {})) if ((v?.t || 0) >= r && (!out[f][id] || (v.t || 0) > (out[f][id].t || 0))) out[f][id] = v;
     for (const [k, t] of Object.entries(s.passed || {})) if ((+t || 0) >= r && !(out.passed[k] <= +t)) out.passed[k] = +t;
   }
   return out;
+}
+
+// ---- 世界地圖的複習清單（v127）----
+// 小檢查、試煉答錯不再要求整則重讀：知識點標成「學過、待複習」(notes[id].s = 'rv')，答錯的題放進 st.rv。
+// st.rv[題目 id] = { n: 知識點 id, t: 時間, ok?: 1 }；ok:1 代表已答對移出清單（留著給跨裝置合併判斷）。
+export const rvPending = (st) => Object.entries(st.rv || {}).filter(([, v]) => !v.ok).map(([q, v]) => ({ q, ...v }));
+export function rvAdd(st, qid, n, t = Date.now()) { (st.rv ||= {})[qid] = { n, t }; st.notes[n] = { s: 'rv', t }; }
+// 答對：移出清單；該則沒有待複習的題了就標成熟練
+export function rvClear(st, qid, t = Date.now()) {
+  const v = st.rv?.[qid]; if (!v || v.ok) return false;
+  st.rv[qid] = { n: v.n, t, ok: 1 };
+  if (!rvPending(st).some((x) => x.n === v.n) && st.notes[v.n]?.s === 'rv') st.notes[v.n] = { s: 'ok', t };
+  return true;
+}
+// 舊進度相容：v126 以前答錯標 'fail'（要整則重讀），改成 'rv'；時間不動，跨裝置合併時不會比另一台新
+export function fixFail(st) { for (const v of Object.values(st.notes || {})) if (v?.s === 'fail') v.s = 'rv'; }
+// 待複習但清單裡沒有題的知識點（舊 fail 轉來的）：補進該則的題（qsOf 回傳該則題目，取前 k 題，各台挑到的一樣；回傳 null＝這則資料沒載到，先跳過）；沒題可出就直接算熟練
+export function rvFill(st, qsOf, k = 2, t = Date.now()) {
+  const has = new Set(rvPending(st).map((x) => x.n)); let changed = false;
+  for (const [n, v] of Object.entries(st.notes || {})) if (v?.s === 'rv' && !has.has(n)) {
+    const qs = qsOf(n); if (!qs) continue; changed = true;
+    if (qs.length) qs.slice(0, k).forEach((q) => { (st.rv ||= {})[q.id] = { n, t }; }); else st.notes[n] = { s: 'ok', t };
+  }
+  return changed;
 }

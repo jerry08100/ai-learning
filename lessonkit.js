@@ -133,7 +133,7 @@ const K = {
   flow(b, el, ctx, done) {
     const ol = h('ol', 'lk-flow', b.steps.map((x, i) => `<li><span>${i + 1}</span><b>${tx(x.t)}</b>${x.d ? `<em>${tx(x.d)}</em>` : ''}</li>`).join('')); ol.dataset.n = b.steps.length; el.append(ol); done();
   },
-  // 分類：{bins:[{k, label}], items:[{t, k}], ok:"全對後的一句話"}，點卡再點籃子
+  // 分類：{bins:[{k, label}], items:[{t, k, why}], ok:"全對後的一句話"}，點卡再點籃子；why 是放對後的解析（使用者 2026-12-06）
   sort(b, el, ctx, done) {
     // 使用者 2026-11-15：提示要對得上剛剛那一步，換卡就清掉；放對的卡不留紅框
     const TIP = '點一張卡，再點它該放的籃子。';
@@ -141,14 +141,16 @@ const K = {
     bins.style.setProperty('--n', b.bins.length > 7 ? Math.ceil(b.bins.length / 2) : b.bins.length); // 籃子盡量排成一列
     el.append(pool, bins, msg); let pick = null, left = b.items.length, wrong = 0;
     const say = (t, cls = '') => { msg.textContent = t; msg.className = 'lk-small ' + cls; if (cls) seeIt(msg); };
-    shuffle(b.items).forEach((x) => { const c = h('button', 'lk-chip', tx(x.t)); c.dataset.k = x.k;
+    const whyOf = new Map(); msg.style.whiteSpace = 'pre-line'; // 全對時解析和 b.ok 分兩行
+    shuffle(b.items).forEach((x) => { const c = h('button', 'lk-chip', tx(x.t)); c.dataset.k = x.k; whyOf.set(c, x.why);
       c.onclick = () => { pool.querySelectorAll('.lk-chip').forEach((y) => y.classList.remove('pick', 'no')); pick = c; c.classList.add('pick'); say(`選了「${x.t}」，現在點它該放的籃子。`); }; pool.append(c); });
     b.bins.forEach((bin) => { const box = h('div', 'lk-bin', `<span>${tx(bin.label)}</span><div class="lk-chips"></div>`); box.tabIndex = 0; box.setAttribute('role', 'button'); box.dataset.k = bin.k; // 籃子裡要放按鈕，籃子本身不能是 <button>
       box.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); box.click(); } };
       box.onclick = () => { if (!pick) return say(TIP);
-        const name = pick.textContent;
+        const name = pick.textContent, why = whyOf.get(pick);
         if (pick.dataset.k === bin.k) { pick.classList.remove('pick', 'no'); pick.classList.add('ok'); pick.disabled = true; box.querySelector('.lk-chips').append(pick); pick = null; wrong = 0;
-          if (--left === 0) { say('✔ ' + (b.ok || '全部分對了！'), 'lk-good'); el.classList.add('solved'); done(); } else say(`✔「${name}」放對了。剩 ${left} 張。`, 'lk-good'); }
+          if (--left === 0) { say((why ? `✔ 放對了：${why}\n` : '') + '✔ ' + (b.ok || '全部分對了！'), 'lk-good'); el.classList.add('solved'); done(); }
+          else say(why ? `✔ 放對了：${why}（剩 ${left} 張）` : `✔「${name}」放對了。剩 ${left} 張。`, 'lk-good'); }
         else { pick.classList.remove('no'); void pick.offsetWidth; pick.classList.add('no'); wrong++;
           say(`✘「${name}」不屬於「${bin.label}」，再想想。`, 'lk-bad'); } };
       bins.append(box); });

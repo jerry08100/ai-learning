@@ -63,7 +63,7 @@ canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; 
       clip-path:polygon(20% 45%,20% 20%,35% 5%,65% 5%,80% 20%,80% 45%,100% 45%,100% 100%,0 100%,0 45%,35% 45%,35% 25%,65% 25%,65% 45%,20% 45%); }
 .seg { display:flex; gap:1px; margin-top:2px; justify-content:center; }
 .seg i { width:7px; height:5px; background:var(--sl); }
-.seg i.on { background:var(--g); } .seg i.bad { background:var(--r); }
+.seg i.on { background:var(--g); } .seg i.bad { background:var(--gold); }
 .side-col { padding:6px var(--gut) 10px; display:flex; flex-direction:column; gap:10px; }
 .side-col > * { flex-shrink:0; } /* 清單有高度上限時不准把「繼續冒險」等區塊壓扁（字會溢出壓到下一列），放不下就整欄捲 */
 .fold-btn { display:none; }
@@ -88,9 +88,9 @@ canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; 
 .dom { font-size:15px; color:var(--c); margin-top:2px; }
 .hp { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:15px; }
 .hp .bar { flex:1; height:14px; border:2px solid var(--w); background:var(--sl); display:flex; padding:1px; gap:1px; }
-.hp .bar i { flex:1; background:var(--k); } .hp .bar i.on { background:var(--g); } .hp .bar i.bad { background:var(--r); }
+.hp .bar i { flex:1; background:var(--k); } .hp .bar i.on { background:var(--g); } .hp .bar i.bad { background:var(--gold); }
 .nums { font-size:15px; color:var(--muted); margin-top:6px; display:flex; gap:14px; flex-wrap:wrap; }
-.nums .ok { color:var(--g); } .nums .bad { color:#ff8a7a; }
+.nums .ok { color:var(--g); } .nums .bad { color:var(--y); } /* bad＝待複習（v127 起不算失敗，用金色） */
 .cond { font-size:15px; color:var(--o); margin-top:6px; }
 .sh-body { overflow-y:auto; padding:4px 12px 16px; }
 .layer { margin-top:12px; border:2px solid var(--dgr); background:var(--panel); }
@@ -111,7 +111,7 @@ ul.pts li { display:flex; gap:10px; align-items:center; min-height:46px; padding
 ul.pts li + li { border-top:1px dashed var(--sl); }
 ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 .ic { width:22px; height:22px; flex:none; display:grid; place-items:center; font-size:13px; color:var(--k); border:2px solid var(--k); box-shadow:0 0 0 1px var(--w); }
-.s-ok .ic { background:var(--g); } .s-fail .ic { background:var(--r); color:var(--w); } .s-new .ic { background:var(--k); box-shadow:0 0 0 1px var(--gr); }
+.s-ok .ic { background:var(--g); } .s-rv .ic { background:var(--gold); color:var(--k); } .s-new .ic { background:var(--k); box-shadow:0 0 0 1px var(--gr); }
 .s-lock { color:var(--muted); cursor:default; } .s-lock .ic { background:var(--sl); box-shadow:0 0 0 1px var(--dgr); }
 .hint { margin-left:auto; font-size:14px; color:var(--r); background:var(--w); padding:0 6px; white-space:nowrap; }
 .trial { margin:8px 10px 12px; width:calc(100% - 20px); font-size:17px; }
@@ -153,6 +153,9 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 .opt:hover:not([disabled]) { border-color:var(--y); }
 .opt.right { background:var(--dg); border-color:var(--g); } .opt.wrong { background:var(--bad-bg); border-color:var(--r); }
 .opt[disabled] { cursor:default; }
+/* 作答兩步（v127）：點選項先選取，按「確認答案」才判對錯；選中的要一眼看得出來 */
+.opt.sel, .opt.sel:hover:not([disabled]) { border-color:var(--y); background:#45406a; box-shadow:inset 0 0 0 2px var(--y), 0 0 12px rgba(232,200,119,.35); }
+.rv-from { display:inline-block; margin:0 0 8px 10px; font-size:15px; color:var(--muted); }
 .fb { margin-top:12px; font-size:18px; line-height:1.8; background:var(--panel); border:2px solid var(--dgr); padding:12px 14px; max-width:60em; }
 .fb .res { font-size:19px; margin-bottom:6px; } .fb .ok { color:var(--g); } .fb .bad { color:#ff8a7a; }
 .nav { display:flex; gap:14px; padding:12px 0 calc(12px + env(safe-area-inset-bottom)); position:sticky; bottom:0; background:linear-gradient(transparent, var(--nv) 30%); z-index:2; }
@@ -689,9 +692,9 @@ header h1, .ttl, .sh-head h2, .result h2, .lside h3 { color:var(--gold2); text-s
 .ph { color:#0b1a1c; } .t-pass { background:var(--ok2); } .t-learn { background:var(--gold2); }
 /* 進度點、熟練條 */
 .dots i { background:#2c355e; } .dots i.on { background:var(--gold2); } .dots i.done { background:#8a93b8; } .dots i.ok { background:var(--ok2); } .dots i.bad { background:var(--bad2); }
-.seg i { background:#2c355e; } .seg i.on { background:var(--ok2); } .seg i.bad { background:var(--bad2); }
+.seg i { background:#2c355e; } .seg i.on { background:var(--ok2); } .seg i.bad { background:var(--gold2); }
 .hp .bar { border:0; background:#0a0d1c; box-shadow:inset 0 0 0 2px var(--edge), inset 0 0 0 3px var(--line-dim); padding:3px; }
-.hp .bar i { background:transparent; } .hp .bar i.on { background:var(--ok2); } .hp .bar i.bad { background:var(--bad2); }
+.hp .bar i { background:transparent; } .hp .bar i.on { background:var(--ok2); } .hp .bar i.bad { background:var(--gold2); }
 
 /* 地圖頁：地名牌、左側清單、右側面板 */
 .tag { border:0; background:linear-gradient(180deg, rgba(26,32,60,.95), rgba(13,16,34,.95)); color:var(--paper);
@@ -716,7 +719,8 @@ ul.pts li + li { border-top:1px dashed var(--line-dim); }
 ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:rgba(111,128,180,.12); outline:none; }
 .ic { border:0; box-shadow:inset 0 0 0 2px var(--line); background:transparent; color:var(--paper); }
 .s-ok .ic { background:transparent; color:var(--ok2); box-shadow:inset 0 0 0 2px var(--ok2); }
-.s-fail .ic { background:transparent; color:var(--bad2); box-shadow:inset 0 0 0 2px var(--bad2); }
+.s-rv .ic { background:transparent; color:var(--gold2); box-shadow:inset 0 0 0 2px var(--gold2); }
+.s-rv .hint { color:var(--gold2); box-shadow:inset 0 0 0 1px var(--gold2); }
 .s-new .ic { background:transparent; box-shadow:inset 0 0 0 2px var(--line); }
 .s-lock .ic { background:transparent; box-shadow:inset 0 0 0 2px var(--line-dim); }
 .hint { color:var(--bad2); background:transparent; box-shadow:inset 0 0 0 1px var(--bad2); padding:0 6px; }

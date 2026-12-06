@@ -4,7 +4,7 @@
 // 進度只存在本機，不碰主站的練習進度與同步；兩國互不解鎖。
 
 import { mountFx } from './fx.js';
-import { mergeWorld } from './core.js';
+import { mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill } from './core.js';
 import { mount, termsCard, trapsCard, KIND, GATED, tx } from './lessonkit.js';
 
 const CC = document.body.dataset.country === 'earth' ? 'earth' : 'ai';
@@ -31,9 +31,10 @@ const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); };
 
 // ---- 進度 ----
-// notes[id] = { s: 'ok' 熟練 | 'fail' 未通過, t }；passed['區域:層'] = 通過試煉時間；cur = 勇者所在區域
+// notes[id] = { s: 'ok' 熟練 | 'rv' 學過、待複習（舊版的 'fail' 載入時轉成 rv）, t }；passed['區域:層'] = 通過試煉時間；cur = 勇者所在區域
+// rv[題目 id] = { n: 知識點 id, t, ok?: 1 } 複習清單（v127：答錯加進來、複習答對移出，不用整則重讀；規則在 core.js）
 const ST = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-ST.notes ||= {}; ST.passed ||= {}; ST.cur ||= CFG.start;
+ST.notes ||= {}; ST.passed ||= {}; ST.rv ||= {}; ST.cur ||= CFG.start; fixFail(ST);
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch {} clearTimeout(pushT); pushT = setTimeout(push, 3000); };
 // ---- 跨裝置同步（v119）：沿用題庫練習「設定」頁的同步碼（AI 國 ipas_quiz_progress.syncCode），兩國地圖各存一個衍生碼
 // （fox-river-82 → fox-riverwa-82／fox-riverwe-82，符合後端碼格式，後端不用改）；開頁先拉雲端合併（mergeWorld，不互蓋），有變動 3 秒後上傳、切走時立即上傳
@@ -45,13 +46,13 @@ function push(keepalive) { clearTimeout(pushT); pushT = 0; const k = syncKey(); 
 async function pull() { const k = syncKey(); if (!k) return;
   try { const r = await fetch(`${SYNC_URL}/sync/${encodeURIComponent(k)}`); if (!r.ok && r.status !== 404) return;
     const remote = r.ok ? await r.json() : {}, m = mergeWorld(ST, remote);
-    if (JSON.stringify(m) !== JSON.stringify(ST)) { Object.keys(ST).forEach((x) => delete ST[x]); Object.assign(ST, m); try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch {} }
+    if (JSON.stringify(m) !== JSON.stringify(ST)) { Object.keys(ST).forEach((x) => delete ST[x]); Object.assign(ST, m); fixFail(ST); try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch {} }
     if (canon(m) !== canon(remote)) push(); // 欄位順序不同不算變動，免得每次開頁都多傳一次（驗收 SUSPECTED）
   } catch {} }
 addEventListener('visibilitychange', () => { if (document.hidden && pushT) push(true); });
 addEventListener('online', () => push()); // 離線時的上傳會失敗，連回來補傳一次
 
-let W, KN, POOL, LS = new Map(); // world.json、知識點 id→內容、知識點 id→相關題目、知識點 id→互動關卡（*-lessons.json）
+let W, KN, POOL, QID, LS = new Map(); // world.json、知識點 id→內容、知識點 id→相關題目、知識點 id→互動關卡（*-lessons.json）
 const LN = (i) => W.regions[0].layers[i].name;
 
 // ---- 知識點↔題目對應：與 app.js 的 notesFor 同一套規則（topic 精準命中優先，否則章節內關鍵字重疊） ----
@@ -87,17 +88,16 @@ const layerSt = (r, i) => (ST.passed[key(r, i)] ? 'pass' : unlocked(r, i) ? 'lea
 const layerReady = (r, i) => unlocked(r, i) && r.layers[i].notes.every((id) => ST.notes[id]);
 const reqText = (req) => req.map((k) => { const [rid, l] = k.split(':'); return `${W.regions.find((x) => x.id === rid).name} ${LN(+l)}`; }).join('、');
 const cnt = (r) => { const a = r.layers.flatMap((l, i) => l.notes.map((id) => noteSt(id, r, i)));
-  return { all: a.length, ok: a.filter((s) => s === 'ok').length, fail: a.filter((s) => s === 'fail').length, nw: a.filter((s) => s === 'new').length }; };
-const segs = (c, n) => { const ok = Math.round(n * c.ok / c.all), bad = Math.round(n * c.fail / c.all);
+  return { all: a.length, ok: a.filter((s) => s === 'ok').length, rv: a.filter((s) => s === 'rv').length, nw: a.filter((s) => s === 'new').length }; };
+const segs = (c, n) => { const ok = Math.round(n * c.ok / c.all), bad = Math.round(n * c.rv / c.all);
   return Array.from({ length: n }, (_, i) => `<i class="${i < ok ? 'on' : i < ok + bad ? 'bad' : ''}"></i>`).join(''); };
-const needsMark = (r) => r.layers.some((l, i) => layerSt(r, i) !== 'lock' && (l.notes.some((id) => ST.notes[id]?.s === 'fail') || (layerSt(r, i) === 'learn' && layerReady(r, i))));
+const needsMark = (r) => r.layers.some((l, i) => layerSt(r, i) !== 'lock' && (l.notes.some((id) => ST.notes[id]?.s === 'rv') || (layerSt(r, i) === 'learn' && layerReady(r, i))));
 
-// 「繼續冒險」：先補未通過的，再學目前區域的新知識點，再挑戰可挑戰的試煉，最後才換區
+const rvN = () => rvPending(ST).length;
+// 「繼續冒險」：先複習答錯的題，再學目前區域的新知識點，再挑戰可挑戰的試煉，最後才換區
 function nextAction() {
   const regs = [W.regions.find((r) => r.id === ST.cur), ...W.regions.filter((r) => r.id !== ST.cur)];
-  for (const r of regs) for (let i = 0; i < 3; i++) if (layerSt(r, i) !== 'lock') { // 已通過的層裡沒過的也要補
-    const f = r.layers[i].notes.find((id) => ST.notes[id]?.s === 'fail'); if (f) return { kind: 'lesson', r, i, id: f, label: `重讀「${KN.get(f).title}」` };
-  }
+  if (rvN()) return { kind: 'review', label: `複習 ${rvN()} 題` };
   for (const r of regs) for (let i = 0; i < 3; i++) if (layerSt(r, i) === 'learn') {
     const n = r.layers[i].notes.find((id) => !ST.notes[id]); if (n) return { kind: 'lesson', r, i, id: n, label: `學習「${KN.get(n).title}」` };
     if (layerReady(r, i)) return { kind: 'trial', r, i, label: `挑戰「${LN(i)}」試煉` };
@@ -129,12 +129,13 @@ addEventListener('popstate', () => { if (history.state?.wv || $('#app').classLis
   if (leaveMsg && !confirm(leaveMsg)) { history.pushState({ wv: 1 }, ''); return; } leaveMsg = null; showMap(); });
 function showMap() {
   if (history.state?.wv) return history.back();
-  clearInterval(timer); FX?.stop(); $('#app').classList.add('map-mode'); hud();
+  clearInterval(timer); FX?.stop(); $('#app').classList.add('map-mode'); hud(); qKey = null;
   const na = nextAction();
   $('#view').innerHTML = `
     <div class="side-col win ${foldList ? 'fold' : ''}">
       <button class="fold-btn" id="fold" aria-expanded="${!foldList}">${foldList ? '展開清單' : '收合清單'}</button>
-      <button class="pbtn" id="go" ${na ? '' : 'disabled'}>繼續冒險<small>${na ? `${esc(na.r.name)}<br>${esc(na.label)}` : '目前沒有可做的事了'}</small></button>
+      <button class="pbtn" id="go" ${na ? '' : 'disabled'}>繼續冒險<small>${na ? `${na.r ? `${esc(na.r.name)}<br>` : '答錯過的題再答一次<br>'}${esc(na.label)}` : '目前沒有可做的事了'}</small></button>
+      ${rvN() ? `<button class="pbtn sec" id="rv">複習（${rvN()} 題）</button>` : ''}
       <ul class="rlist" aria-label="區域列表">${byMap().map((r) => { const c = cnt(r), open = regionOpen(r);
         return `<li><button data-id="${r.id}" class="${r.id === selId ? 'sel' : ''}"><span class="rname ${open ? '' : 'lock'}">${open ? '' : LOCK}${esc(r.name)}</span>
           <span class="rst">${regionStatus(r)}</span>${open ? `<span class="seg">${segs(c, 12)}</span>` : ''}</button></li>`; }).join('')}
@@ -180,7 +181,8 @@ function showMap() {
   const tagAt = (x, y) => [...wrap.querySelectorAll('.tag')].find((t) => { const b = t.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; })?.dataset.id;
   cv.onclick = (e) => { if (dragged) { dragged = false; return; } const id = tagAt(e.clientX, e.clientY) || MAP.regionAt(e.clientX, e.clientY); if (id && (id === PORT?.id || W.regions.some((r) => r.id === id))) openSheet(id); };
   $('#go').onclick = () => { if (na) run(na); };
-  $('#reset').onclick = () => { if (confirm(`確定清除${CFG.name}的全部進度？這個動作無法復原（不影響${CC === 'ai' ? '題庫練習的紀錄' : '另一國的進度'}）。`)) { ST.notes = {}; ST.passed = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
+  if ($('#rv')) $('#rv').onclick = () => run({ kind: 'review' });
+  $('#reset').onclick = () => { if (confirm(`確定清除${CFG.name}的全部進度？這個動作無法復原（不影響${CC === 'ai' ? '題庫練習的紀錄' : '另一國的進度'}）。`)) { ST.notes = {}; ST.passed = {}; ST.rv = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
   drawMap();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { frame++; drawMap(); }, 450);
   $('#sheet').hidden = false;
@@ -200,7 +202,7 @@ function openSheet(id) {
     <h2><span>${open ? '' : LOCK}${esc(r.name)}</span><button class="x" id="sh-x" aria-label="關閉">✕</button></h2>
     <div class="dom">${esc(r.domain)}</div>
     <div class="hp"><span>熟練</span><div class="bar">${segs(c, 12)}</div><span>${c.ok}/${c.all}</span></div>
-    <div class="nums"><span class="ok">熟練 ${c.ok}</span><span class="bad">未通過 ${c.fail}</span><span>未學 ${c.nw}</span></div>
+    <div class="nums"><span class="ok">熟練 ${c.ok}</span><span class="bad">待複習 ${c.rv}</span><span>未學 ${c.nw}</span></div>
     ${open ? '' : `<div class="cond">開放條件：通過「${esc(reqText(r.layers[0].req))}」試煉</div>`}`;
   $('#sh-body').innerHTML = (r.cert ? certHtml(r) : '') + r.layers.map((l, i) => {
     const st = layerSt(r, i), [tag, cls] = LYT[st], ready = layerReady(r, i);
@@ -208,7 +210,7 @@ function openSheet(id) {
       <div class="ly-h"><span>${esc(l.name)}　${l.notes.length} 則</span><span class="t ${cls}">${tag}</span></div>
       ${st === 'lock' && open ? `<div class="lc">通過「${esc(reqText(l.req))}」試煉後開放</div>` : ''}
       <ul class="pts">${l.notes.map((nid) => { const s = noteSt(nid, r, i);
-        return `<li class="s-${s}" data-id="${nid}" data-i="${i}" ${s === 'lock' ? '' : 'tabindex="0" role="button"'}><span class="ic">${{ ok:'✓', fail:'!', new:'', lock:'' }[s]}</span><span>${esc(KN.get(nid).title)}</span>${s === 'fail' ? '<span class="hint">重讀</span>' : ''}</li>`; }).join('')}</ul>
+        return `<li class="s-${s}" data-id="${nid}" data-i="${i}" ${s === 'lock' ? '' : 'tabindex="0" role="button"'}><span class="ic">${{ ok:'✓', rv:'↻', new:'', lock:'' }[s]}</span><span>${esc(KN.get(nid).title)}</span>${s === 'rv' ? '<span class="hint">待複習</span>' : ''}</li>`; }).join('')}</ul>
       ${st === 'learn' ? `<button class="pbtn trial" data-i="${i}" ${ready ? '' : 'disabled'}>${ready ? `挑戰試煉（答對 ${Math.round(W.meta.passRate * 100)}% 通過）` : `讀完這層 ${l.notes.length} 則才能挑戰試煉，還差 ${l.notes.filter((n) => !ST.notes[n]).length} 則`}</button>` : ''}
       ${st === 'pass' ? `<button class="pbtn sec trial" data-i="${i}">再挑戰一次試煉</button>` : ''}
     </div>`;
@@ -232,30 +234,46 @@ function certHtml(r) {
     <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.all || '全部課程目錄')} ↗</a></div></div>`;
 }
 async function run(a) {
-  ST.cur = a.r.id; save();
+  if (a.r) { ST.cur = a.r.id; save(); }
   clearInterval(timer); FX?.stop(); $('#sheet').classList.remove('on'); $('#sheet').hidden = true; $('#app').classList.remove('map-mode'); scrollTo(0, 0);
   if (!POOL || !lsDone) { $('#view').innerHTML = '<p class="loading">題目載入中…</p>';
     try { await Promise.all([poolReady, lsReady]); } catch { $('#view').innerHTML = '<p class="loading">題目載入失敗，請重新整理。</p>'; return; } }
-  a.kind === 'lesson' ? lesson(a.r, a.i, a.id) : trial(a.r, a.i);
+  a.kind === 'review' ? review() : a.kind === 'lesson' ? lesson(a.r, a.i, a.id) : trial(a.r, a.i);
 }
 
 // ---- 題目卡（小檢查與試煉共用）：答完一定顯示解析 ----
 function qHtml(q, ghost) { // ghost：把解析先隱形排進去撐版，作答前後版面一樣大（小檢查卡用，才能依空間放大字級）
   const gh = ghost ? `<div class="fb ghost" aria-hidden="true"><div class="res">答錯了，正解是 (A)</div>${q.explanation ? formatExp(q.explanation) : ''}</div>` : '';
   return `<div class="qwrap"><p class="q">${esc(q.question)}</p>${q.image ? `<img src="${esc(q.image)}" alt="題目附圖">` : ''}
-    <div class="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">(${'ABCD'[k]}) ${esc(o)}</button>`).join('')}</div><div id="fbx"><div class="fb-ph">${gh}<span class="fb-ph-t">選好答案後，解析會顯示在這裡。</span></div></div></div>`;
+    <div class="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">(${'ABCD'[k]}) ${esc(o)}</button>`).join('')}</div><div id="fbx"><div class="fb-ph">${gh}<span class="fb-ph-t">點選答案，再按「確認答案」，解析會顯示在這裡。</span></div></div></div>`;
 }
+// 作答兩步（v127，使用者點錯選項被直接判錯）：點選項＝選取（可改選），按「確認答案」（下方按鈕列的 #next）才判對錯。
+// 鍵盤：數字鍵 1～4 或方向鍵選、Enter 確認。回傳 { done, confirm }，呼叫端的 #next 在還沒確認時改呼叫 confirm()
+let qKey = null; // 目前題目的鍵盤處理；換頁（page／showMap）時清掉
+document.addEventListener('keydown', (e) => { if (qKey && !e.altKey && !e.ctrlKey && !e.metaKey) qKey(e); });
 function bindQ(q, onDone) {
-  document.querySelectorAll('.opt').forEach((b) => b.onclick = () => {
-    const k = +b.dataset.k, right = k === q.answer;
-    document.querySelectorAll('.opt').forEach((x) => { x.disabled = true; const kk = +x.dataset.k; if (kk === q.answer) x.classList.add('right'); else if (kk === k) x.classList.add('wrong'); });
+  const nx = $('#next'), label = nx.textContent.trim(), opts = [...document.querySelectorAll('.opt')], n = opts.length; let sel = -1, done = false;
+  nx.textContent = '確認答案'; nx.disabled = true;
+  const pick = (k, focus) => { if (done) return; sel = k; opts.forEach((x, j) => { x.classList.toggle('sel', j === k); x.setAttribute('aria-pressed', j === k); });
+    nx.disabled = false; if (focus) opts[k].focus(); const ph = $('.fb-ph-t'); if (ph) ph.textContent = '想好了就按「確認答案」，按之前都能改選。'; };
+  const confirm = () => { if (done || sel < 0) return; done = true; const right = sel === q.answer;
+    opts.forEach((x) => { x.disabled = true; x.classList.remove('sel'); x.removeAttribute('aria-pressed'); const kk = +x.dataset.k; if (kk === q.answer) x.classList.add('right'); else if (kk === sel) x.classList.add('wrong'); });
     $('#fbx').innerHTML = `<div class="fb"><div class="res ${right ? 'ok' : 'bad'}">${right ? '答對了' : `答錯了，正解是 (${'ABCD'[q.answer]})`}</div>${q.explanation ? formatExp(q.explanation) : ''}</div>`;
-    onDone(right);
-  });
+    if (right && rvClear(ST, q.id)) save(); // 複習清單裡的題在哪裡答對都算
+    nx.textContent = label; onDone(right); nx.disabled = false; nx.focus({ preventScroll: true }); };
+  opts.forEach((b) => { b.setAttribute('aria-pressed', 'false'); b.onclick = () => pick(+b.dataset.k); });
+  qKey = (e) => { if (done) return;
+    const d = /^[1-9]$/.test(e.key) ? +e.key - 1 : -1, dir = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (d >= 0 && d < n) { e.preventDefault(); pick(d, true); }
+    else if (dir && !e.target.closest?.('input, textarea, select')) { e.preventDefault(); pick(sel < 0 ? (dir > 0 ? 0 : n - 1) : (sel + dir + n) % n, true); }
+    else if (e.key === 'Enter' && sel >= 0) { const t = e.target; // 焦點在別的按鈕（回地圖、上一張）或另一個選項上時照原本的 Enter
+      if (t.closest?.('button, a, input, textarea, select') && !(t.classList.contains('opt') && +t.dataset.k === sel) && t !== nx) return;
+      e.preventDefault(); confirm(); } };
+  return { done: () => done, confirm };
 }
 // 學習與試煉頁的共用骨架：頂端一條（回地圖、標題、進度點），左卡片＋下方按鈕列，寬螢幕右側大綱
 function page({ title, dots = '', main, nav, side = '', guard = null }) {
-  leaveMsg = guard; if (!history.state?.wv) history.pushState({ wv: 1 }, '');
+  leaveMsg = guard; qKey = null; if (!history.state?.wv) history.pushState({ wv: 1 }, '');
   $('#view').innerHTML = `<div class="lbar win"><button class="back" id="back">回地圖</button><span class="ttl">${esc(title)}</span><span class="dots" aria-hidden="true">${dots}</span>${side ? '<button class="pbtn-s" id="prog" aria-expanded="false" aria-controls="lside">進度</button>' : ''}</div>
     <div class="lgrid"><div class="lmain"><div class="card win" id="card">${main}</div><div class="nav">${nav}</div></div></div>
     ${side ? `<aside class="lside win" id="lside" aria-label="這一則的大綱與進度" hidden>${side}</aside>` : ''}`;
@@ -274,7 +292,7 @@ function page({ title, dots = '', main, nav, side = '', guard = null }) {
 function layerSide(r, i, curId) {
   const L = r.layers[i];
   return `<section><h3>${esc(r.name)}　${esc(L.name)}</h3><ul class="olist">${L.notes.map((nid) => { const s = noteSt(nid, r, i);
-    return `<li><span class="it ${nid === curId ? 'cur' : s === 'new' ? 'dim' : ''}"><span class="ic ${''}" style="flex:none">${{ ok:'✓', fail:'!', new:'', lock:'' }[s]}</span>${esc(KN.get(nid).title)}</span></li>`; }).join('')}</ul></section>`;
+    return `<li><span class="it ${nid === curId ? 'cur' : s === 'new' ? 'dim' : ''}"><span class="ic ${''}" style="flex:none">${{ ok:'✓', rv:'↻', new:'', lock:'' }[s]}</span>${esc(KN.get(nid).title)}</span></li>`; }).join('')}</ul></section>`;
 }
 
 // ---- 畫面：學一則知識點（滑卡）----
@@ -371,10 +389,12 @@ let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setT
 const setScale = () => document.documentElement.style.setProperty('--s', Math.max(1, Math.min(innerWidth / 1500, innerHeight / 800)).toFixed(3));
 setScale(); addEventListener('resize', setScale);
 const refT = (t) => esc(t).replace(/[^\s、]*[（(][^）)]*[）)]/g, (m) => `<bdi class="nw">${m}</bdi>`); // 出處裡的（縮寫）跟前一個詞綁一起不斷行
+const XP = new Set(['net-01', 'net-02', 'net-03', 'net-04', 'net-05', 'net-06', 'net-07', 'net-08', 'net-09', 'net-10', 'net-11']); // 有講解影片的知識點（explain/<id>.js）；其他課做好再加
 function lesson(r, i, id, plain = false) {
   const n = KN.get(id), qs = shuffle(POOL.get(id) || []).slice(0, 2), LK = plain ? null : LS.get(id);
   // 有互動關卡就用關卡（使用者 2026-11-14 選定）；隨時可切回原本的全文閱讀
-  const modeBtn = LS.has(id) ? `<button class="pbtn-s lk-mode" id="lkmode">${plain ? '互動版' : '看全文'}</button>` : '';
+  const modeBtn = (LS.has(id) ? `<button class="pbtn-s lk-mode" id="lkmode">${plain ? '互動版' : '看全文'}</button>` : '')
+    + (XP.has(id) ? '<button class="pbtn-s lk-mode" id="lkxp">▶ 講解影片</button>' : '');
   // 一段一頁、單欄。名詞在內文標色，滑鼠移過去（手機點一下）跳出解釋；每個名詞只標第一次出現的地方
   const seen = new Set(), TERMS = (n.terms || []).slice().sort((x, y) => y.t.length - x.t.length);
   // 小劇場白板的重點詞來源（美術升級第 2 階段）：本則名詞、標題、本課各卡的標題與卡名
@@ -424,23 +444,25 @@ function lesson(r, i, id, plain = false) {
   const refs = '', refAt = -1;
   qs.forEach((q, j) => cards.push({ kind:`小檢查 ${j + 1}/${qs.length}`, chk:true, q }));
   if (!qs.length) cards.push({ kind:'小檢查', html:'<p>這則目前沒有對應的題目，讀完就算學過。</p>' });
-  let at = 0, wrongs = 0; const answered = new Set(), cleared = new Set(); // cleared：互動卡已完成（對話講完、猜題答完…）
-  const finish = () => {
-    const pass = wrongs === 0; ST.notes[id] = { s: pass ? 'ok' : 'fail', t: Date.now() }; save();
+  let at = 0; const wrongQ = [], answered = new Set(), cleared = new Set(); // cleared：互動卡已完成（對話講完、猜題答完…）
+  const finish = () => { // 小檢查答錯不用重讀（v127）：這則算學過、標待複習，答錯的題加進複習清單
+    wrongQ.forEach((q) => rvAdd(ST, q.id, id));
+    const left = rvPending(ST).filter((v) => v.n === id).length; ST.notes[id] = { s: left ? 'rv' : 'ok', t: Date.now() }; save();
     const ready = layerSt(r, i) === 'learn' && layerReady(r, i), nx = r.layers[i].notes.find((x) => !ST.notes[x]);
     page({ title: n.title, side: layerSide(r, i, id),
-      main: `<div class="result"><h2>${pass ? '熟練！' : '再讀一次就好'}</h2>
-        <p>${pass ? '這則知識點點亮了。' : `小檢查答錯 ${wrongs} 題，這則先標成「未通過」，之後重讀再檢查一次就好。`}</p>
+      main: `<div class="result"><h2>${!left ? '熟練！' : wrongQ.length ? '讀完了，有題目待複習' : '小檢查全對！'}</h2>
+        <p>${!left ? '這則知識點點亮了。' : wrongQ.length ? `答錯 ${wrongQ.length} 題，已加進複習，之後到「複習」再答一次就好。` : `這則還有 ${left} 題在複習清單，到「複習」答對就會點亮。`}</p>
         ${ready ? `<div class="unlock">「${esc(r.name)}　${esc(LN(i))}」的 ${r.layers[i].notes.length} 則都讀過了，可以挑戰試煉。</div>` : ''}</div>`,
-      nav: `${ready ? '<button class="pbtn" id="r-trial">挑戰試煉</button>' : nx ? '<button class="pbtn" id="r-next">下一則</button>' : ''}
-        ${pass ? '' : '<button class="pbtn sec" id="r-again">重讀</button>'}<button class="pbtn sec" id="r-map">回地圖</button>` });
+      nav: `${ready ? '<button class="pbtn" id="r-trial">挑戰試煉</button>' : nx ? '<button class="pbtn" id="r-next">下一則</button>' : left ? '<button class="pbtn" id="r-rv">去複習</button>' : ''}
+        ${wrongQ.length ? '<button class="pbtn sec" id="r-again">回去看這則</button>' : ''}<button class="pbtn sec" id="r-map">回地圖</button>` });
     $('#r-map').onclick = showMap;
     if ($('#r-trial')) $('#r-trial').onclick = () => trial(r, i);
     if ($('#r-next')) $('#r-next').onclick = () => lesson(r, i, nx);
     if ($('#r-again')) $('#r-again').onclick = () => lesson(r, i, id);
+    if ($('#r-rv')) $('#r-rv').onclick = review;
   };
   const draw = () => {
-    const c = cards[at], last = at === cards.length - 1;
+    const c = cards[at], last = at === cards.length - 1; let qc = null;
     const outline = `<section><h3>這一則</h3><ul class="olist">${cards.map((x, j) => {
       const can = !x.chk || answered.has(j) || j <= at, cls = j === at ? 'cur' : j > at ? 'dim' : '';
       return `<li>${can && j !== at ? `<button data-j="${j}" class="${cls}">${esc(x.kind)}</button>` : `<span class="it ${cls}">${esc(x.kind)}</span>`}</li>`; }).join('')}</ul></section>`;
@@ -450,6 +472,7 @@ function lesson(r, i, id, plain = false) {
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
+    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=127').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
     if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
     fitCardSettled();
@@ -457,11 +480,11 @@ function lesson(r, i, id, plain = false) {
     if ($('#lkb')) { fitObs = new MutationObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => { const k = $('#lkb'); if (k) fitCard(!k.classList.contains('solved')); }); }); // 換卡瞬間 #lkb 已不在就跳過（驗收第 3 輪前自查：曾偶發 classList of null）
       fitObs.observe($('#lkb'), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] }); }
     $('#prev').onclick = () => { if (at > 0) { at--; draw(); } };
-    $('#next').onclick = () => { if (last) finish(); else { at++; draw(); } };
+    $('#next').onclick = () => { if (qc && !qc.done()) return qc.confirm(); if (last) finish(); else { at++; draw(); } };
     document.querySelectorAll('.lside button[data-j]').forEach((b) => (b.onclick = () => { at = +b.dataset.j; draw(); }));
     if (c.q) {
       if (answered.has(at)) { $('#card').innerHTML = `<span class="kind chk">${esc(c.kind)}</span><p class="q">${esc(c.q.question)}</p><p>這題答過了。</p>`; }
-      else bindQ(c.q, (ok) => { answered.add(at); if (!ok) wrongs++; $('#next').disabled = false; });
+      else qc = bindQ(c.q, (ok) => { answered.add(at); if (!ok) wrongQ.push(c.q); });
     }
     // 左右滑換卡（作答中的卡不能滑走）
     const card = $('#card'); let x0 = null;
@@ -479,7 +502,7 @@ function trial(r, i) {
   const pools = shuffle(L.notes).map((id) => ({ id, qs: shuffle(POOL.get(id) || []) }));
   for (let round = 0; picks.length < N && pools.some((p) => p.qs.length); round++)
     for (const p of pools) { if (picks.length >= N) break; const q = p.qs.shift(); if (q && !owner.has(q.id)) { owner.set(q.id, p.id); picks.push(q); } }
-  let at = 0, right = 0; const missed = new Set(), need = () => Math.ceil(picks.length * W.meta.passRate);
+  let at = 0, right = 0; const missed = new Set(), wrongQ = [], need = () => Math.ceil(picks.length * W.meta.passRate);
   const title = `${r.name}　${L.name}試煉`;
   const draw = () => {
     const q = picks[at];
@@ -489,12 +512,12 @@ function trial(r, i) {
       nav: `<button class="pbtn" id="next" disabled>${at === picks.length - 1 ? '看結果' : '下一題'}</button>`,
       side: `<section><h3>試煉進度</h3><p style="margin:0 0 8px">答對 ${right} 題，要答對 ${need()} 題才通過（${Math.round(W.meta.passRate * 100)}%）。</p>
         <ul class="olist">${picks.map((_, j) => `<li><span class="it ${j === at ? 'cur' : j > at ? 'dim' : ''}">第 ${j + 1} 題　${res[j] === true ? '答對' : res[j] === false ? '答錯' : j === at ? '作答中' : ''}</span></li>`).join('')}</ul></section>` });
-    bindQ(q, (ok) => { res[at] = ok; if (ok) right++; else missed.add(owner.get(q.id)); $('#next').disabled = false; });
-    $('#next').onclick = () => { if (at < picks.length - 1) { at++; draw(); } else done(); };
+    const qc = bindQ(q, (ok) => { res[at] = ok; if (ok) right++; else { missed.add(owner.get(q.id)); wrongQ.push(q); } });
+    $('#next').onclick = () => { if (!qc.done()) return qc.confirm(); if (at < picks.length - 1) { at++; draw(); } else done(); };
   };
   const done = () => {
     const before = new Set(W.regions.filter(regionOpen).map((x) => x.id)), pass = right / picks.length >= W.meta.passRate;
-    missed.forEach((id) => (ST.notes[id] = { s:'fail', t:Date.now() }));
+    wrongQ.forEach((q) => rvAdd(ST, q.id, owner.get(q.id))); // 答錯的題進複習清單，不用整層重讀（v127）
     if (pass) ST.passed[key(r, i)] ||= Date.now();
     save();
     const opened = W.regions.filter((x) => regionOpen(x) && !before.has(x.id));
@@ -505,12 +528,47 @@ function trial(r, i) {
         <p>要答對 ${need()} 題（${Math.round(W.meta.passRate * 100)}%）。</p>
         ${nextLayer ? `<div class="unlock">開放了「${esc(nextLayer)}」</div>` : ''}
         ${opened.map((x) => `<div class="unlock">新區域開放：${esc(x.name)}（${esc(x.domain)}）</div>`).join('')}
-        ${missed.size ? `<p>答錯的題目來自這些知識點，已標成「未通過」，回去重讀就好：</p><ul>${[...missed].map((id) => `<li>${esc(KN.get(id).title)}</li>`).join('')}</ul>` : ''}</div>`,
-      nav: '<button class="pbtn" id="r-map">回地圖</button>' });
-    $('#r-map').onclick = showMap;
+        ${wrongQ.length ? `<p>答錯的 ${wrongQ.length} 題已加進複習${pass ? '' : '，先到「複習」把它們答對，再回來挑戰一次'}。題目出自：</p><ul>${[...missed].map((id) => `<li>${esc(KN.get(id).title)}</li>`).join('')}</ul>` : ''}</div>`,
+      nav: `${wrongQ.length ? '<button class="pbtn" id="r-rv">去複習</button>' : ''}<button class="pbtn ${wrongQ.length ? 'sec' : ''}" id="r-map">回地圖</button>` });
+    $('#r-map').onclick = showMap; if ($('#r-rv')) $('#r-rv').onclick = review;
   };
   if (!picks.length) { toast('這層沒有可用的試煉題'); return showMap(); }
   draw();
+}
+
+// ---- 畫面：複習（v127）：複習清單逐題作答，答對移出清單（bindQ 裡的 rvClear），答錯留著並看解析 ----
+function review() {
+  const list = rvPending(ST).sort((a, b) => a.t - b.t).map((v) => ({ ...v, Q: QID.get(v.q) })).filter((v) => v.Q);
+  if (!list.length) { toast('目前沒有要複習的題目'); return showMap(); }
+  let at = 0, right = 0; const res = [];
+  const draw = () => {
+    const v = list[at];
+    page({ title: '複習',
+      dots: list.map((_, j) => `<i class="${j === at ? 'on' : res[j] === true ? 'ok' : res[j] === false ? 'bad' : ''}"></i>`).join(''),
+      main: `<span class="kind chk">複習 ${at + 1}/${list.length}</span><span class="rv-from">出自「${esc(KN.get(v.n)?.title || '')}」</span>${qHtml(v.Q)}`,
+      nav: `<button class="pbtn" id="next" disabled>${at === list.length - 1 ? '看結果' : '下一題'}</button>`,
+      side: `<section><h3>複習進度</h3><p style="margin:0 0 8px">答對就從清單拿掉；答錯的留著，下次再答。</p>
+        <ul class="olist">${list.map((x, j) => `<li><span class="it ${j === at ? 'cur' : j > at ? 'dim' : ''}">第 ${j + 1} 題　${res[j] === true ? '答對' : res[j] === false ? '答錯' : j === at ? '作答中' : ''}</span></li>`).join('')}</ul></section>` });
+    const qc = bindQ(v.Q, (ok) => { res[at] = ok; if (ok) right++; });
+    $('#next').onclick = () => { if (!qc.done()) return qc.confirm(); if (at < list.length - 1) { at++; draw(); } else done(); };
+  };
+  const done = () => { const left = rvN();
+    page({ title: '複習',
+      main: `<div class="result"><h2>${left ? '這輪複習完了' : '複習清單清空了！'}</h2>
+        <div class="score" style="color:${left ? 'var(--y)' : 'var(--g)'}">${right}/${list.length}</div>
+        <p>${left ? `還有 ${left} 題沒答對，留在複習清單，下次再來。` : '答錯過的題都答對了，相關的知識點也點亮了。'}</p></div>`,
+      nav: `${left ? '<button class="pbtn" id="r-rv">再複習一次</button>' : ''}<button class="pbtn ${left ? 'sec' : ''}" id="r-map">回地圖</button>` });
+    $('#r-map').onclick = showMap; if ($('#r-rv')) $('#r-rv').onclick = review;
+  };
+  draw();
+}
+
+// 題庫到了之後：建題目索引；清單裡已經不存在的題直接移出；舊版「未通過」轉來的待複習知識點補上該則的題
+function afterPool() {
+  QID = new Map([...POOL.values()].flat().map((q) => [q.id, q])); let ch = false;
+  for (const v of rvPending(ST)) if (KN.has(v.n) && !QID.has(v.q)) ch = rvClear(ST, v.q) || ch;
+  if (rvFill(ST, (n) => (KN.has(n) ? POOL.get(n) || [] : null))) ch = true;
+  if (ch) { save(); if ($('#app').classList.contains('map-mode')) showMap(); }
 }
 
 // ---- 啟動 ----
@@ -531,7 +589,7 @@ const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.en
       const [w, notes] = await Promise.all([getJSON('earth-world.json'), getJSON('earth-notes.json')]);
       W = w; KN = new Map(notes.map((n) => [n.id, n]));
       await loadLS('earth-lessons.json'); // 關卡資料到了才顯示地圖，點進去一定是互動版
-      poolReady = getJSON('earth-quiz.json').then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); });
+      poolReady = getJSON('earth-quiz.json').then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); }).then(afterPool);
       return showMap();
     }
     const [w, k, cn, nn] = await Promise.all([getJSON('world.json'), getJSON('knowledge.json'), getJSON('claude-notes.json').catch(() => null), getJSON('net-notes.json').catch(() => null)]);
@@ -546,7 +604,7 @@ const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.en
       else POOL = buildPool(k.notes, q.questions);
       if (cn) { cn.forEach((n) => POOL.set(n.id, [])); cq.forEach((x) => POOL.get(x.note)?.push(x)); }
       if (nn) { nn.forEach((n) => POOL.set(n.id, [])); nq.forEach((x) => POOL.get(x.note)?.push(x)); }
-    });
+    }).then(afterPool);
     showMap();
   } catch (e) { $('#view').innerHTML = `<p class="center" style="margin-top:40px">載入失敗：${esc(e.message)}，請重新整理。</p>`; }
 })();

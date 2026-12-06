@@ -9,6 +9,11 @@ for (const f of ['earth-lessons.json', 'ai-lessons.json']) {
   const L = rd(f);
   for (const [id, l] of Object.entries(L)) { total++; if (!notes.has(id)) fail.push(`${f}: ${id} 不是知識點`); fail.push(...validate(id, l).map((e) => `${f}: ${e}`)); }
 }
+// 分類小遊戲每張卡都要有 why（放對後顯示的解析，使用者 2026-12-06）：8～60 字、不能只是卡片文字
+let whyCount = 0;
+for (const f of ['earth-lessons.json', 'ai-lessons.json']) for (const [id, l] of Object.entries(rd(f))) for (const [i, b] of (l.blocks || []).entries()) if (b.type === 'sort')
+  for (const x of b.items || []) { whyCount++; const n = [...(x.why || '')].length;
+    if (!x.why) fail.push(`${f}: ${id} 第 ${i + 1} 張「${x.t}」沒有 why`); else if (n < 8 || n > 60) fail.push(`${f}: ${id} 第 ${i + 1} 張「${x.t}」why ${n} 字，要 8～60`); else if (x.why.trim() === x.t.trim()) fail.push(`${f}: ${id} 第 ${i + 1} 張「${x.t}」why 等於卡片文字`); }
 // 外海小島（Claude 工坊島、協定燈塔島）：知識點與題目是獨立檔。題目的 note 要存在、四個選項、answer 在範圍內；每則知識點都要有課與題目
 const AL = rd('ai-lessons.json');
 for (const [nf, qf] of [['claude-notes.json', 'claude-quiz.json'], ['net-notes.json', 'net-quiz.json']]) {
@@ -28,5 +33,5 @@ for (const f of ['earth-lessons.json', 'ai-lessons.json']) for (const [id, l] of
   for (const [j, ln] of (b.lines || []).entries()) for (const tk of String(ln[2] || '').split(/\s+/)) { const m = /^t=(.+)$/.exec(tk); if (!m) continue; tCount++;
     const w = headWidth(m[1].replace(/_/g, ' ')); if (w > HEAD_MAX) fail.push(`${f}: ${id} 第 ${i + 1} 張第 ${j + 1} 句 t=${m[1]} 寬 ${w.toFixed(1)}，超過 ${HEAD_MAX}`); }
 for (const x of fail) console.log('FAIL ' + x);
-console.log(fail.length ? `FAIL ${fail.length} 筆` : `PASS 關卡 ${total} 則、白板標題 t= ${tCount} 個（≤ ${HEAD_MAX} 字寬）`);
+console.log(fail.length ? `FAIL ${fail.length} 筆` : `PASS 關卡 ${total} 則、分類卡 why ${whyCount} 條、白板標題 t= ${tCount} 個（≤ ${HEAD_MAX} 字寬）`);
 process.exit(fail.length ? 1 : 0);

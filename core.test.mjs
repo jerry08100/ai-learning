@@ -1,7 +1,7 @@
 // node core.test.mjs  — 邏輯壞掉就會 throw。
 import assert from 'node:assert';
 import { nextBox, isMastered, scoreExam, progressStats, wrongQuestionIds, toMarkdown, reviewPriority,
-  bankOf, levelOf, isOfficial, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld } from './core.js';
+  bankOf, levelOf, isOfficial, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill } from './core.js';
 
 // 出題優先序:錯題(0) < 沒做過(1) < 做過未掌握(2) < 已掌握(3)
 assert.equal(reviewPriority({ box: 1, attempts: 2, wrong: 1 }), 0);
@@ -112,7 +112,28 @@ assert.equal(firstLevelWith(bank, bankOf('official')), '初級');
   assert.deepEqual(mergeWorld(m, m), m, '合併兩次結果不變');
   const reset = mergeWorld({ notes: { d: { s: 'ok', t: 60 } }, passed: {}, cur: 'x', resetAt: 50 }, ph);
   assert.deepEqual(reset.notes, { d: { s: 'ok', t: 60 } }); assert.deepEqual(reset.passed, {}); assert.equal(reset.resetAt, 50);
-  assert.deepEqual(mergeWorld({}, {}), { notes: {}, passed: {}, cur: undefined });
+  assert.deepEqual(mergeWorld({}, {}), { notes: {}, passed: {}, rv: {}, cur: undefined });
+  // 複習清單：答對移除的記號（ok:1、較新）不會被另一台舊的待複習加回來
+  const rm = mergeWorld({ rv: { q1: { n: 'a', t: 30, ok: 1 } } }, { rv: { q1: { n: 'a', t: 10 }, q2: { n: 'b', t: 12 } } });
+  assert.deepEqual(rm.rv, { q1: { n: 'a', t: 30, ok: 1 }, q2: { n: 'b', t: 12 } });
+}
+
+// 複習清單：答錯加入→知識點待複習；同一則的題全答對才變熟練；舊 fail 轉待複習並補題
+{
+  const st = { notes: { a: { s: 'ok', t: 1 } } };
+  rvAdd(st, 'q1', 'a', 10); rvAdd(st, 'q2', 'a', 11);
+  assert.equal(st.notes.a.s, 'rv'); assert.equal(rvPending(st).length, 2);
+  assert.equal(rvClear(st, 'q1', 20), true); assert.equal(st.notes.a.s, 'rv', '還有一題沒答對');
+  assert.equal(rvClear(st, 'q1', 21), false, '已移除的不重複算');
+  rvClear(st, 'q2', 22); assert.equal(st.notes.a.s, 'ok'); assert.equal(rvPending(st).length, 0);
+  assert.equal(rvClear(st, 'nope'), false);
+  const old = { notes: { x: { s: 'fail', t: 5 }, y: { s: 'fail', t: 6 }, z: { s: 'ok', t: 7 }, w: { s: 'fail', t: 8 } } };
+  fixFail(old); assert.deepEqual(old.notes, { x: { s: 'rv', t: 5 }, y: { s: 'rv', t: 6 }, z: { s: 'ok', t: 7 }, w: { s: 'rv', t: 8 } });
+  const QS = { x: [{ id: 'x1' }, { id: 'x2' }, { id: 'x3' }], y: [] }; // w：資料沒載到（null）
+  assert.equal(rvFill(old, (n) => QS[n] || null, 2, 9), true);
+  assert.deepEqual(rvPending(old).map((v) => v.q), ['x1', 'x2']); assert.equal(old.notes.y.s, 'ok', '沒題可出就算熟練');
+  assert.equal(old.notes.w.s, 'rv', '資料沒載到先不動');
+  assert.equal(rvFill(old, (n) => QS[n] || null, 2, 9), false, '補過不重補');
 }
 
 // ipasAI 開放教材題：自成一個題庫、不算官方（官方題庫與模擬考試卷都排除）

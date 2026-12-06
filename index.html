@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="world.css?v=126">
+<link rel="stylesheet" href="world.css?v=127">
 <style>
   /* 世界地圖：地圖蓋滿視窗不捲動，標題與國名牌浮在上面 */
   html, body { height:100%; overflow:hidden; background:#0a1028; }
@@ -32,6 +32,7 @@
   .title h1 { margin:0; font-family:var(--f-pixel); font-weight:400; font-size:clamp(20px,2vw,28px); letter-spacing:4px; color:var(--y);
               text-shadow:0 0 14px rgba(232,200,119,.35), 0 2px 0 #3a2a10; line-height:1.3; }
   .title p { margin:2px 0 0; font-size:14px; color:var(--muted); font-family:var(--f-pixel); letter-spacing:1px; }
+  @media (max-width:560px) { .title { display:block; max-width:calc(100vw - 160px); box-sizing:border-box; } .title h1 { white-space:nowrap; } } /* 手機：標題框不壓到右上角「同步設定」 */
   .veil { position:fixed; inset:0; z-index:9; background:#070914; opacity:0; pointer-events:none; transition:opacity .5s ease-in .15s; }
   body.going #mapwrap { transform:scale(2.6); filter:blur(1.5px) brightness(1.2); }
   body.going .veil { opacity:1; }
@@ -93,7 +94,7 @@
 })();
 </script>
 <div class="veil" aria-hidden="true"></div>
-<script type="module" src="worldmap.js?v=126"></script>
+<script type="module" src="worldmap.js?v=127"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

@@ -1,0 +1,81 @@
+{
+  "unit": "net-11",
+  "title": "WebSocket 與 WebRTC",
+  "region": "net",
+  "npc": "網路工程師 帆",
+  "me": "見習生 小禾",
+  "voices": {"npc": "zh-TW-HsiaoYuNeural", "me": "zh-TW-HsiaoChenNeural"},
+  "voices_note": "講師原定雲哲 zh-TW-YunJheNeural；edge-tts 雲哲目前幾乎每句回 No audio，暫用曉雨。雲哲恢復後把 voices.npc 改回再跑配音腳本即可（只重錄講師句）。",
+  "rate": "+15%",
+  "note": "唯一來源。事實只能來自 net-notes.json 的 net-11（summary／body／pitfalls／terms）與 ai-lessons.json 的 net-11。〔〕包住的是名詞：字幕換色＋名詞卡（說明寫在 terms）；唸的時候括號拿掉。改完跑 py -I tools/explain-voice.py explain/net-11_旁白稿.json",
+  "terms": {
+    "輪詢": "每隔一段時間就問伺服器有沒有新資料",
+    "升級": "HTTP 連線改用另一種協定繼續溝通",
+    "點對點": "兩台裝置直接互傳，不經伺服器轉發",
+    "信令": "建立 WebRTC 連線前交換連線資訊",
+    "STUN": "告訴你從外面看，你的公開位址和埠",
+    "TURN": "點對點打不通時，負責中繼轉送",
+    "ICE": "逐一嘗試各種路徑，挑出能通的那條"
+  },
+  "scenes": [
+    {"id": "intro", "title": "訊息自己跳出來", "lines": [
+      {"who": "me", "t": "聊天室的新訊息，為什麼會自己跳出來？"},
+      {"who": "npc", "t": "一般 HTTP 是你問、伺服器答，伺服器不會主動找你。"},
+      {"who": "npc", "t": "早期要即時更新，只能一直問，或把請求先掛著等。"}
+    ]},
+    {"id": "poll", "title": "一直問有沒有新訊息", "lines": [
+      {"who": "npc", "t": "每隔一段時間就問「有新訊息嗎」，叫〔輪詢〕，例如每 3 秒問一次。"},
+      {"who": "npc", "t": "長輪詢則是請求先掛著，等有新資料才回。"},
+      {"who": "me", "t": "一直問，又浪費又麻煩。"},
+      {"who": "npc", "t": "單向推送可用 Server-Sent Events；雙向互傳就用 WebSocket。"}
+    ]},
+    {"id": "upgrade", "title": "從 HTTP 升級", "lines": [
+      {"who": "npc", "t": "WebSocket 先送普通的 HTTP 請求，帶著 Upgrade: websocket 標頭，要求〔升級〕。"},
+      {"who": "npc", "t": "伺服器回 101 Switching Protocols，表示同意。"},
+      {"who": "npc", "t": "之後這條 TCP 連線變成雙向通道，雙方隨時能送訊息，直到一方關閉。"},
+      {"who": "npc", "t": "這是 HTTP/1.1 的做法；在 HTTP/2 上，改用另一種 CONNECT 請求。"}
+    ]},
+    {"id": "wss", "title": "ws:// 和 wss://", "lines": [
+      {"who": "npc", "t": "網址用 ws://；加密版用 wss://，跑在 TLS 上。"},
+      {"who": "me", "t": "ws:// 也安全吧？"},
+      {"who": "npc", "t": "不，它沒有加密，正式環境應該用 wss://。"},
+      {"who": "npc", "t": "而且它仍是用戶端對伺服器，所有訊息都經過伺服器。"}
+    ]},
+    {"id": "rtc", "title": "WebRTC 直接互傳", "lines": [
+      {"who": "npc", "t": "視訊通話更進一步：WebRTC 讓瀏覽器即時傳送影音和資料。"},
+      {"who": "npc", "t": "一對一時，兩個瀏覽器能〔點對點〕直接互傳，不必由伺服器轉發，延遲更低。"},
+      {"who": "npc", "t": "多人視訊會議，通常改由媒體伺服器集中轉發，比較省上傳頻寬。"}
+    ]},
+    {"id": "nat", "title": "躲在 NAT 後面", "lines": [
+      {"who": "me", "t": "兩個瀏覽器，要怎麼找到對方？"},
+      {"who": "npc", "t": "這正是難處：雙方多半躲在 NAT 後面，不知道彼此的位址。"},
+      {"who": "npc", "t": "所以 WebRTC 需要幾個幫手。"}
+    ]},
+    {"id": "signal", "title": "信令：先交換資訊", "lines": [
+      {"who": "npc", "t": "第一是〔信令〕：雙方先透過某個伺服器，交換連線描述 SDP 和候選位址。"},
+      {"who": "npc", "t": "常用 WebSocket 來傳；WebRTC 規格本身沒規定信令要怎麼做。"}
+    ]},
+    {"id": "stun", "title": "STUN、TURN、ICE", "lines": [
+      {"who": "npc", "t": "〔STUN〕伺服器告訴你：從外面看，你的公開 IP 和埠是什麼。"},
+      {"who": "npc", "t": "真的打不通，就改由〔TURN〕伺服器轉送；這是最後手段，很耗頻寬。"},
+      {"who": "npc", "t": "〔ICE〕把各種候選路徑都試一遍，挑出能通的那條。"},
+      {"who": "me", "t": "所以 WebRTC 也不是完全不需要伺服器！"}
+    ]},
+    {"id": "media", "title": "媒體一律加密", "lines": [
+      {"who": "npc", "t": "WebRTC 的媒體一律加密，用 DTLS 與 SRTP。"},
+      {"who": "npc", "t": "影音多走 UDP，因為即時比完整重要。"}
+    ]},
+    {"id": "recap", "title": "重點回顧", "lines": [
+      {"who": "npc", "t": "最後整理三個重點。"},
+      {"who": "npc", "t": "一，WebSocket 從 HTTP 升級成雙向通道，正式環境用 wss://。"},
+      {"who": "npc", "t": "二，WebRTC 一對一能點對點直傳，延遲更低。"},
+      {"who": "npc", "t": "三，信令、STUN、ICE 幫忙牽線，打不通就靠 TURN 轉送。"}
+    ]},
+    {"id": "quiz", "title": "小測驗", "lines": [
+      {"who": "npc", "t": "小測驗：正式上線的聊天網站，WebSocket 網址應該用哪個開頭？"}
+    ], "answers": {
+      "ok": {"who": "npc", "t": "答對了！wss:// 跑在 TLS 上，有加密；ws:// 沒有加密。"},
+      "no": {"who": "npc", "t": "差一點。ws:// 沒有加密，正式環境應該用跑在 TLS 上的 wss://。"}
+    }}
+  ]
+}
