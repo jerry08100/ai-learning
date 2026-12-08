@@ -578,7 +578,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 /* 側欄大綱的跳卡按鈕屬系統介面，用像素字 */
 .olist button, .olist span.it { font-family:var(--f-pixel); }
 /* 中文不從詞中間斷：lessonkit 的 tx() 在詞邊界插 <wbr>，這裡只准在詞邊界、標點、空白換行；真的太長才任意斷（不溢出）；避免單字孤行 */
-.lk-fit { word-break:keep-all; overflow-wrap:anywhere; text-wrap:pretty; }
+.lk-fit { word-break:keep-all; overflow-wrap:anywhere; } /* 不用 text-wrap:pretty：iPhone Safari 會為了各行等長提早換行，行尾空一大截（使用者 2026-12-08 回報）；段尾孤字已由 lessonkit wordsT 處理 */
 .lk-fit .qwrap, .lk-fit .refs { word-break:normal; } /* 題目原文沒有斷詞標記，照一般規則換行 */
 /* 大螢幕：系統介面（頂列、卡型標籤、上下張按鈕）跟內容用同一比例放大，比例＝max(1, min(寬/1500, 高/800))，world.js 設 --s（練習頁同一比例） */
 :root { --ui:calc(clamp(16px, 1.1vw + 4px, 20.5px) * var(--s, 1)); }

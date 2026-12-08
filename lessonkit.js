@@ -15,7 +15,7 @@ const SEG = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('
 const words = (t) => { if (!SEG || !/[一-鿿]{2}/.test(t)) return t; let r = SEGC.get(t); if (r != null) return r;
   r = ''; let cur = '', prevW = false; const put = (w, isW) => { r += (isW && prevW ? '<wbr>' : '') + w; prevW = isW; };
   const flush = () => { if (cur) put(cur.length >= 2 ? `<bdi class="nw">${cur}</bdi>` : cur, true); cur = ''; };
-  for (const g of SEG.segment(t)) { const w = g.segment; if (g.isWordLike && /^[一-鿿]+$/.test(w)) { if (cur && (w.length === 1 || cur.length === 1) && cur.length + w.length <= 4) cur += w; else { flush(); if (w.length <= 4) cur = w; else put(w, true); } } else { flush(); put(w, false); } }
+  for (const g of SEG.segment(t)) { const w = g.segment; if (g.isWordLike && /^[一-鿿]+$/.test(w)) { if (cur && (w.length === 1 || cur.length === 1) && cur.length + w.length <= 4) cur += w; else { flush(); if (w.length <= 4) cur = w; else put(w, true); } } else { flush(); put(w + (/[，。、；：！？]$/.test(w) ? '<wbr>' : ''), false); } } // 標點後明給換行點：iPhone Safari 在標點後接 nowrap 詞時不換行，行尾空一大截
   flush();
   if (SEGC.size > 3000) SEGC.clear(); SEGC.set(t, r); return r; };
 // 段尾最後兩字（含收尾標點）綁在一起，避免單字孤行
