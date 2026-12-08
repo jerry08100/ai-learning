@@ -33,7 +33,7 @@
 .xp-hosts { position:absolute; inset:0; pointer-events:none; }
 .xp-host { position:absolute; bottom:6px; width:132px; display:flex; flex-direction:column; align-items:center; filter:brightness(.5) saturate(.6); transition:filter .25s, transform .25s; }
 .xp-host.npc { left:14px; } .xp-host.me { right:14px; }
-.xp-host img { width:122px; height:auto; image-rendering:pixelated; display:block; }
+.xp-host img { width:122px; height:auto; image-rendering:pixelated; display:block; } .xp-host.flip img { scale:-1 1; }
 .xp-host span { margin-top:-6px; padding:3px 8px; font-size:17px; color:var(--paper, #f1ead8); background:#141a33; box-shadow:0 0 0 2px #05060c, inset 0 0 0 2px var(--line-dim, #38446f); white-space:nowrap; }
 .xp-host.on { filter:none; transform:translateY(-6px); }
 .xp-host.on span { color:#21170a; background:var(--gold2, #d8b46a); box-shadow:0 0 0 2px #05060c; }

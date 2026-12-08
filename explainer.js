@@ -55,6 +55,8 @@ export function px(name, s = 6, P = PAL.c) {
 }
 
 /* ---------- 音效：Web Audio 即時合成（啵、咻、叮、咚），音量低 ---------- */
+// 原圖朝左的講師立繪翻成朝右（講師站左邊）；ponytail: 跟 stage.js 的 FLIP 同一份清單，新增講師兩邊都要加
+const FLIP = new Set(['capital', 'claude', 'disclose', 'forest', 'net', 'plain']);
 // 影片聲音偏好（首頁「設定」與播放器按鈕共用，存在這台裝置）
 const AK = 'ipas-xp-audio', AP = (() => { try { return { voice: false, sfx: false, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: false, sfx: false }; } })();
 const saveAP = () => { try { localStorage.setItem(AK, JSON.stringify(AP)); } catch {} };
@@ -113,7 +115,7 @@ function player(N, make, from) {
     <div class="xp-stagebox">
       <div class="xp-screen">
         <div class="xp-V"><div class="xp-bg" style="background-image:url('${ART}scene-${N.region}.webp')"></div><div class="xp-cam"></div>
-          <div class="xp-hosts">${['npc', 'me'].map((w) => `<div class="xp-host ${w}" data-who="${w}"><img src="${ART}${w === 'npc' ? 'npc-' + N.region : 'me'}.webp" alt="" width="104" height="113"><span>${esc(N[w])}</span></div>`).join('')}</div>
+          <div class="xp-hosts">${['npc', 'me'].map((w) => `<div class="xp-host ${w}${w === 'npc' && FLIP.has(N.region) ? ' flip' : ''}" data-who="${w}"><img src="${ART}${w === 'npc' ? 'npc-' + N.region : 'me'}.webp" alt="" width="104" height="113"><span>${esc(N[w])}</span></div>`).join('')}</div>
           <div class="xp-ov"></div></div>
         <div class="xp-start"><p class="xp-kicker">協定燈塔島・講解影片</p><h2>${esc(N.title)}</h2><p>約 ${Math.max(1, Math.round(total / 60))} 分鐘・${N.scenes.length} 幕・中文配音＋字幕</p><button class="pbtn" data-k="go">${ico('play')} 開始播放</button></div>
       </div>
