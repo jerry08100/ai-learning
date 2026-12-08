@@ -32,6 +32,23 @@ let tCount = 0;
 for (const f of ['earth-lessons.json', 'ai-lessons.json']) for (const [id, l] of Object.entries(rd(f))) for (const [i, b] of (l.blocks || []).entries()) if (b.type === 'talk')
   for (const [j, ln] of (b.lines || []).entries()) for (const tk of String(ln[2] || '').split(/\s+/)) { const m = /^t=(.+)$/.exec(tk); if (!m) continue; tCount++;
     const w = headWidth(m[1].replace(/_/g, ' ')); if (w > HEAD_MAX) fail.push(`${f}: ${id} 第 ${i + 1} 張第 ${j + 1} 句 t=${m[1]} 寬 ${w.toFixed(1)}，超過 ${HEAD_MAX}`); }
+// 每段對話前的「這段要講」卡（world.js）：goal 必填、10～60 字；卡上列的名詞要真的出現在該段台詞（驗收 SUSPECTED 3、4，2026-12-07）
+// 名詞挑法照抄 world.js：比對整個區塊（含 goal、title），所以 goal／title 提到、台詞沒講的名詞也會被列上卡，這裡擋掉
+const termsOf = new Map([...rd('earth-notes.json'), ...rd('knowledge.json').notes, ...rd('claude-notes.json'), ...rd('net-notes.json')].map((n) => [n.id, n.terms || []]));
+const keys = (t) => [t, ...t.split(/[（）()／/]/)].map((x) => x.trim()).filter((x) => x.length >= 2);
+let goalCount = 0;
+for (const f of ['earth-lessons.json', 'ai-lessons.json']) for (const [id, l] of Object.entries(rd(f))) {
+  const terms = termsOf.get(id) || [], said = new Set();
+  for (const [i, b] of (l.blocks || []).entries()) {
+    const txt = JSON.stringify(b);
+    if (b.type === 'talk') { goalCount++; const n = [...(b.goal || '')].length;
+      if (!b.goal) fail.push(`${f}: ${id} 第 ${i + 1} 張對話沒有 goal`); else if (n < 10 || n > 60) fail.push(`${f}: ${id} 第 ${i + 1} 張 goal ${n} 字，要 10～60`);
+      const lines = JSON.stringify((b.lines || []).map((x) => x[1]));
+      for (const x of terms) if (!said.has(x.t) && keys(x.t).some((k) => txt.includes(k)) && !keys(x.t).some((k) => lines.includes(k)))
+        fail.push(`${f}: ${id} 第 ${i + 1} 張「這段要講」列了「${x.t}」，台詞沒提到（多半是 goal／title 寫到）`); }
+    terms.forEach((x) => { if (keys(x.t).some((k) => txt.includes(k))) said.add(x.t); });
+  }
+}
 for (const x of fail) console.log('FAIL ' + x);
-console.log(fail.length ? `FAIL ${fail.length} 筆` : `PASS 關卡 ${total} 則、分類卡 why ${whyCount} 條、白板標題 t= ${tCount} 個（≤ ${HEAD_MAX} 字寬）`);
+console.log(fail.length ? `FAIL ${fail.length} 筆` : `PASS 關卡 ${total} 則、分類卡 why ${whyCount} 條、白板標題 t= ${tCount} 個（≤ ${HEAD_MAX} 字寬）、對話 goal ${goalCount} 段`);
 process.exit(fail.length ? 1 : 0);

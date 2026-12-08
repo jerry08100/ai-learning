@@ -51,7 +51,7 @@
       {"who": "npc", "t": "這正是難處：雙方多半躲在 NAT 後面，不知道彼此的位址。"},
       {"who": "npc", "t": "所以 WebRTC 需要幾個幫手。"}
     ]},
-    {"id": "signal", "title": "信令：先交換資訊", "lines": [
+    {"id": "signal", "title": "信令：交換連線資訊", "lines": [
       {"who": "npc", "t": "第一是〔信令〕：雙方先透過某個伺服器，交換連線描述 SDP 和候選位址。"},
       {"who": "npc", "t": "常用 WebSocket 來傳；WebRTC 規格本身沒規定信令要怎麼做。"}
     ]},

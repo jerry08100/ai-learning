@@ -44,7 +44,14 @@ let fullEngCount = 0;
 for (const x of q) for (const t of [x.question, x.explanation, ...(x.options || [])]) if (t && fullEng.test(t)) { fullEngCount++; break; }
 if (fullEngCount) warns.push(`${fullEngCount} 題有「全形（）夾純英數」,house style 應半形()(如 （Model）→ (Model))`);
 
-console.log(`題數 ${q.length}|帶圖題 ${withImg.length}|assets 圖 ${assets.length}`);
+// 5) 協定燈塔島(net-quiz.json)長度洩答:正解是最長選項(含並列)的題數不得超過 1/4 + 1
+//    ponytail: 只管 net 題;其他自製題庫要納入再把檔名加進來
+const net = JSON.parse(fs.readFileSync('net-quiz.json', 'utf8'));
+const netLongest = net.filter((x) => { const L = x.options.map((o) => [...o].length); return L[x.answer] === Math.max(...L); });
+const netCap = Math.floor(net.length / 4) + 1;
+if (netLongest.length > netCap) errors.push(`net 題正解是最長選項 ${netLongest.length}/${net.length} 題,超過上限 ${netCap}(${netLongest.map((x) => x.id).join('、')})`);
+
+console.log(`題數 ${q.length}|帶圖題 ${withImg.length}|assets 圖 ${assets.length}|net 正解最長 ${netLongest.length}/${net.length}`);
 if (warns.length) { console.log('\n提醒:'); warns.forEach((w) => console.log('  - ' + w)); }
 if (errors.length) { console.log('\n錯誤:'); errors.forEach((e) => console.log('  ✗ ' + e)); console.log(`\n共 ${errors.length} 個錯誤`); process.exit(1); }
 console.log('\n✓ 全部通過');

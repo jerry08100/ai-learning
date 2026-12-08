@@ -186,7 +186,7 @@ export default {
   },
   {
    "id": "signal",
-   "title": "信令：先交換資訊",
+   "title": "信令：交換連線資訊",
    "lines": [
     {
      "who": "npc",
