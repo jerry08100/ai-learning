@@ -848,3 +848,35 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:rgba(111,128,
   .lk-stage .lk-bub, .lk-stage .lk-bub.me { line-height:1.5; } /* 字級 18px 不動，只收行距：最長句換很多行時（k-b4-optimization-training）場景不必縮到底 */
 }
 @media (prefers-reduced-motion:reduce) { .st-pt img { animation:none; } .st-lbl span { animation:none; opacity:1; } .st-pt, .lk-chip, .pbtn, .back { transition:none; } .lk-chip.no { animation:none; } }
+/* 1366×657 這類矮螢幕：18px（名詞卡 15px）仍要卡內捲時，fitCard 才加 .lk-cpt／.lk-cpt2 收緊版面；放得下的尺寸（1920×950）不會有這兩個 class */
+.lk-sw { display:none; }
+@media (min-width:900px) {
+  .lk-fit.lk-cpt .lk-h { margin-bottom:6px; }
+  /* 小算盤：左右兩欄改成自動平衡的兩欄（輸入在前、結果在後，左欄有空就接著排結果），滑桿下的最小／最大值收掉 */
+  .lk-fit.lk-cpt .lk-calc { display:block; columns:2; column-gap:2em; }
+  .lk-fit.lk-cpt .lk-cl, .lk-fit.lk-cpt .lk-cr { display:contents; }
+  .lk-fit.lk-cpt .lk-calc .lk-seg, .lk-fit.lk-cpt .lk-calc .lk-row, .lk-fit.lk-cpt .lk-calc .lk-pre, .lk-fit.lk-cpt .lk-calc .lk-bar, .lk-fit.lk-cpt .lk-out > div { break-inside:avoid; }
+  .lk-fit.lk-cpt .lk-calc .lk-rows { display:block; }
+  .lk-fit.lk-cpt .lk-calc .lk-row { grid-template-columns:minmax(6em,9.5em) minmax(4em,1fr) auto; margin:0 0 6px; } .lk-fit.lk-cpt .lk-calc .lk-row input { grid-column:2; grid-row:1; } .lk-fit.lk-cpt .lk-row .lim { display:none; } /* 標籤、滑桿、數值排同一列 */
+  .lk-fit.lk-cpt .lk-seg { margin-bottom:6px; }
+  .lk-fit.lk-cpt .lk-pre { margin-top:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; } .lk-fit.lk-cpt .lk-pre-b { display:contents; } .lk-fit.lk-cpt .lk-pre button { margin:0; } /* 「試試這些情境」跟按鈕排同一列 */
+  .lk-fit.lk-cpt .lk-calc .lk-bars, .lk-fit.lk-cpt .lk-calc .lk-out { margin-top:6px; }
+  .lk-fit.lk-cpt .lk-out { display:block; } .lk-fit.lk-cpt .lk-out > div { margin-bottom:6px; }
+  .lk-fit.lk-cpt .lk-out .lk-step { margin:2px 0 0; padding:4px 10px; }
+  /* 算式收合（.lk-cpt2）：點結果看算式，一次開一個 */
+  .lk-fit.lk-cpt2 .lk-o .lk-sw { display:none; /* 算式一律攤開，不收合（使用者 2026-12-09：算式預設打開） */ font-size:.85em; color:var(--c); background:none; border:1px solid var(--line-dim, var(--sl)); padding:.1em .6em; margin-left:6px; vertical-align:.1em; cursor:pointer; }
+  .lk-fit.lk-cpt2 .lk-o:hover .lk-sw, .lk-fit.lk-cpt2 .lk-o:focus-visible .lk-sw { color:var(--y); border-color:var(--y); }
+  /* 比較表：格子內距、行高收小 */
+  .lk-fit.lk-cpt .lk-cmp { line-height:1.45; } .lk-fit.lk-cpt .lk-cmp th, .lk-fit.lk-cpt .lk-cmp td { padding:4px 8px; }
+  /* 分類：籃子不留最小高度、間距收小 */
+  .lk-fit.lk-cpt .lk-bins { gap:8px; margin-top:8px; } .lk-fit.lk-cpt .lk-bin { min-height:0; padding:6px 8px; gap:6px; }
+  .lk-fit.lk-cpt .lk-chips { gap:6px; } .lk-fit.lk-cpt .lk-chip { padding:4px 10px; min-height:40px; }
+  .lk-fit.lk-cpt .lk-small { margin-top:6px; }
+  /* 小檢查：.lk-cpt 收行距內距；.lk-cpt2 題目、附圖、選項排左欄，解析佔右欄整個高度 */
+  .lk-fit.lk-cpt .qwrap .q { line-height:1.5; margin-bottom:6px; } .lk-fit.lk-cpt .qwrap .opts { gap:6px; } .lk-fit.lk-cpt .qwrap .opt { padding:4px 10px; } .lk-fit.lk-cpt .fb { line-height:1.5; padding:8px 10px; }
+  .lk-fit.lk-cpt2 .qwrap .q { grid-area:1/1/2/2; } .lk-fit.lk-cpt2 .qwrap > img { grid-area:2/1/3/2; } .lk-fit.lk-cpt2 .qwrap .opts { grid-area:3/1/4/2; } .lk-fit.lk-cpt2 .qwrap #fbx { grid-area:1/2/4/3; }
+  .lk-fit.lk-cpt3 .qwrap .opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .lk-fit.lk-cpt4 .qwrap { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); } /* 再放不下：選項排兩欄，再不行解析欄加寬 */
+  /* 名詞卡：各列照自己最高那格算高；.lk-cpt2 解釋不先佔位，點開才出現 */
+  .lk-terms.lk-cpt[style*="--cols"], .lk-terms.lk-cpt2[style*="--cols"] { grid-auto-rows:auto; }
+  .lk-terms.lk-cpt2 .lk-term .d { display:none; } .lk-terms.lk-cpt2 .lk-term.on .d { display:block; } .lk-terms.lk-cpt2 .lk-term.on .lk-hint { display:none; }
+}

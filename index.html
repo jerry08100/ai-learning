@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="world.css?v=131">
+<link rel="stylesheet" href="world.css?v=132">
 <style>
   /* 世界地圖：地圖蓋滿視窗不捲動，標題與國名牌浮在上面 */
   html, body { height:100%; overflow:hidden; background:#0a1028; }
@@ -47,6 +47,8 @@
   #setdlg p { margin:0 0 12px; color:var(--muted); font-size:15px; }
   #setdlg .code { margin:0 0 16px; font-size:24px; letter-spacing:1px; color:var(--w); user-select:all; }
   #setdlg label { display:block; margin-bottom:6px; }
+  #setdlg h3 { margin:14px 0 6px; font-size:17px; font-weight:700; color:var(--w); }
+  #setdlg .snd { display:flex; gap:24px; margin-bottom:4px; } #setdlg .snd label { display:flex; align-items:center; gap:8px; min-height:44px; margin:0; cursor:pointer; font-size:17px; } #setdlg .snd input { width:22px; height:22px; min-height:0; accent-color:var(--y); }
   #setdlg input { width:100%; box-sizing:border-box; min-height:44px; padding:8px 12px; font-size:18px; background:#0b0e22; color:var(--w); border:1px solid var(--gold); }
   #setdlg .row { display:flex; gap:10px; margin-top:12px; } #setdlg .row button { flex:1; min-height:44px; cursor:pointer; font-size:17px; }
   #setdlg .lite { background:transparent; color:var(--w); border:1px solid var(--gold); font-family:var(--f-pixel); }
@@ -65,9 +67,13 @@
   </div>
 </div>
 <header class="title win"><h1>知識世界</h1><p>選一個國家開始冒險</p></header>
-<button class="setbtn win" id="setopen">同步設定</button>
+<button class="setbtn win" id="setopen">設定</button>
 <dialog id="setdlg" class="win" aria-labelledby="set-h">
-  <h2 id="set-h">同步設定</h2>
+  <h2 id="set-h">設定</h2>
+  <h3>講解影片聲音</h3>
+  <div class="snd"><label><input type="checkbox" id="setvoc"> 配音</label><label><input type="checkbox" id="setsfx"> 音效</label></div>
+  <p>取消勾選就靜音；影片播放時也能用下方按鈕切換，兩邊會同步。</p>
+  <h3>跨裝置同步</h3>
   <p>手機和電腦用同一組同步碼，題庫練習與兩國地圖的進度就會跨裝置同步。</p>
   <div>這台的同步碼</div>
   <p class="code" id="setcode"></p>
@@ -82,11 +88,15 @@
   const K = 'ipas_quiz_progress', $ = (s) => document.getElementById(s), dlg = $('setdlg');
   const get = () => { try { return JSON.parse(localStorage.getItem(K)); } catch { return null; } };
   const show = () => { const st = get(); $('setcode').textContent = st?.syncCode || '還沒有（進一次題庫練習會自動產生，或在下面輸入另一台的碼）'; };
-  $('setopen').onclick = () => { show(); $('setmsg').textContent = ''; $('setin').value = ''; dlg.showModal(); };
+  $('setopen').onclick = () => { show(); $('setvoc').checked = ap().voice; $('setsfx').checked = ap().sfx; $('setmsg').textContent = ''; $('setin').value = ''; dlg.showModal(); };
   $('setclose').onclick = () => dlg.close();
+  // 講解影片聲音（explainer.js 讀同一個 ipas-xp-audio）
+  const AK = 'ipas-xp-audio', ap = () => { try { return { voice: true, sfx: true, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: true, sfx: true }; } };
+  const sv = () => { try { localStorage.setItem(AK, JSON.stringify({ voice: $('setvoc').checked, sfx: $('setsfx').checked })); } catch {} };
+  $('setvoc').checked = ap().voice; $('setsfx').checked = ap().sfx; $('setvoc').onchange = $('setsfx').onchange = sv;
   $('setapply').onclick = () => {
     const v = $('setin').value.trim().toLowerCase();
-    if (!/^[a-z]+-[a-z]+-\d{2,4}$/.test(v)) { $('setmsg').textContent = '格式是「英文-英文-數字」，例如 fox-river-8210（在另一台的同步設定或題庫「設定」頁看得到完整的碼）'; return; }
+    if (!/^[a-z]+-[a-z]+-\d{2,4}$/.test(v)) { $('setmsg').textContent = '格式是「英文-英文-數字」，例如 fox-river-8210（在另一台首頁的「設定」或題庫「設定」頁看得到完整的碼）'; return; }
     const st = get() || { v: 1, q: {}, recent: [] }; st.syncCode = v; st.updatedAt = 0; delete st.codeFresh;
     try { localStorage.setItem(K, JSON.stringify(st)); } catch { $('setmsg').textContent = '存不進這台瀏覽器（可能是無痕模式）'; return; }
     show(); $('setin').value = ''; $('setmsg').textContent = '已套用。進國家地圖或題庫練習時會自動從雲端拉進度。';
@@ -94,7 +104,7 @@
 })();
 </script>
 <div class="veil" aria-hidden="true"></div>
-<script type="module" src="worldmap.js?v=131"></script>
+<script type="module" src="worldmap.js?v=132"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

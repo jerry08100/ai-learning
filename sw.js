@@ -1,7 +1,7 @@
 // 離線快取:app shell + 題庫。stale-while-revalidate(先給快取、背景更新)。
 // 改版要更新快取時,把 CACHE 版號 +1。
 
-const CACHE = 'ipas-v131';
+const CACHE = 'ipas-v132';
 const SHELL = ['./', 'index.html', 'ai.html', 'earth.html', 'practice.html', 'earth-practice.html', 'world.css', 'fx.js', 'worldmap.js', 'world.js', 'world-map.js', 'earth-map.js', 'map-light.js', 'world.json', 'earth-world.json', 'earth-notes.json', 'earth-quiz.json', 'earth-lessons.json', 'ai-lessons.json', 'lessonkit.js', 'stage.js', 'board-demos.js', 'app.js', 'core.js', 'manifest.json', 'favicon.svg', 'questions.json', 'concepts.json', 'knowledge.json', 'exam-dates.json', 'icon-192.png', 'icon-512.png', 'assets/home/isle-earth.webp', 'assets/home/isle-ai.webp'];
 
 self.addEventListener('install', (e) => {

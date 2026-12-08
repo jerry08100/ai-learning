@@ -173,7 +173,7 @@
   .opt.picked::before { color:var(--k); background:var(--y); border-color:var(--y); }
   .opt.picked::after { content:"已選"; margin-left:auto; flex:none; font-size:calc(15px * var(--s)); color:var(--y); background:var(--k); padding:1px 8px 0; border:1px solid var(--y); }
   .opt:disabled { cursor:default; }
-  .qcode { margin:10px 0; padding:12px 14px; background:#0b0e22; border:1px solid var(--gold-d); color:var(--w); font:calc(15px * var(--s))/1.55 ui-monospace,Consolas,monospace; white-space:pre; overflow-x:auto; flex:none; tab-size:4; }
+  .qcode { margin:10px 0; padding:12px 14px; background:#0b0e22; border:1px solid var(--gold-d); color:var(--w); font:calc(15px * var(--s))/1.55 ui-monospace,Consolas,monospace; white-space:pre; overflow:auto; flex:none; tab-size:4; scrollbar-width:thin; scrollbar-color:var(--gold) transparent; } /* 寬螢幕放不下時 app.js fitCode() 會限高，框內捲 */
   .qfig { max-width:100%; max-height:42dvh; border:2px solid var(--gold); margin:10px 0; display:block; object-fit:contain; background:#fff; flex:none; }
   /* 選考試（演武島進島先選證照） */
   .exam-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:var(--gap, 14px); margin-top:12px; }
@@ -416,6 +416,12 @@
     #opts .opt, .opt { padding:8px 12px; }
     .qtext { margin:8px 0 4px; }
   }
+  /* 矮的寬螢幕（1366×657）作答欄：「標記」跟題目資訊排同一列、選項間距收小，問句和選項才放得進欄內（程式碼題另由 fitCode 限高程式碼框） */
+  @media (max-height:760px) and (min-width:1000px) {
+    .qa-col > .row:has(.star) { flex-wrap:nowrap; align-items:flex-start; } .qa-col > .row .qmeta { flex:1 1 auto; min-width:0; } .qa-col > .row .star { flex:none; min-height:40px; }
+    #opts .opt { padding:5px 12px; margin:0 0 6px; min-height:0; }
+    .qintro { margin-top:6px; } .qa-col .qcode { margin:6px 0; }
+  }
   @media (max-width:640px) {
     .top { position:static; padding:4px var(--gut) 2px; }
     .top-in { gap:0 8px; padding:0 6px; }
@@ -463,7 +469,7 @@
     <p id="banner">題目為 iPAS 官方公告試題與學習指引（答案皆官方）；歷屆題解析為本站自寫、學習指引題為官方解析，僅供參考。</p>
     <p>本站修改自 yazelin/ipas-ai-quiz（MIT）・<a href="https://github.com/zero2005x/ipasAI" target="_blank" rel="noopener">ipasAI 題</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA</a></p>
   </footer>
-  <script type="module" src="app.js?v=131"></script>
+  <script type="module" src="app.js?v=132"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

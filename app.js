@@ -438,7 +438,16 @@ function watchChrome() {
 // 大螢幕留白（2560×1300 等）：雙欄畫面某欄內容只佔一部分高時，把該欄自己的 --s 調大（字、間距一起放大）到剛好填滿，
 // 條件是欄內不捲、整頁不捲；不縮小、最多 ×cap；單欄（<1000 寬）不動。視窗變動時重算。
 const GROWN = new Map();
-function grow(el, cap = 1.4) {
+function grow(el, cap = 1.4) { const pre = el?.querySelector('.qcode'); if (pre) pre.style.maxHeight = ''; grow0(el, cap); fitCode(el); } // 先放開程式碼框再算放大比例，字級跟改前一樣
+// 程式碼題（ipasAI）寬螢幕作答欄放不下（1366×657 長程式碼會把問句、選項擠到欄外）：程式碼框限高、框內自己捲，
+// 問句和選項留在畫面內；程式碼框最少留 5 行。手機單欄照常整頁捲
+function fitCode(el) {
+  const pre = el?.querySelector('.qcode'); if (!pre || innerWidth < 1000) return;
+  const over = el.scrollHeight - el.clientHeight; if (over <= 1) return;
+  const cs = getComputedStyle(pre), min = parseFloat(cs.lineHeight) * 5 + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  pre.style.maxHeight = Math.max(min, pre.offsetHeight - over - 2) + 'px';
+}
+function grow0(el, cap) {
   if (!el) return;
   GROWN.set(el, cap);
   if (document.fonts && document.fonts.status === 'loading') document.fonts.ready.then(regrow); // 像素字還沒載完時量的高不準，載完重算

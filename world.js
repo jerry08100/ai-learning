@@ -313,7 +313,7 @@ document.addEventListener('click', (e) => { const t = e.target.closest?.('.tm');
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 addEventListener('scroll', hideTip, true);
 // 關卡卡片內容依卡片可用高度放大（電腦版卡片固定一屏高；手機照常捲動不放大）。作答後會長內容的卡型留一點空間
-const GROW = new Set(['guess', 'sort', 'timeline', 'calc', 'toggles']);
+const GROW = new Set(['guess', 'sort', 'timeline', 'calc', 'toggles']), CPT = ['lk-cpt', 'lk-cpt2', 'lk-cpt3', 'lk-cpt4'];
 // 卡內放不下要能捲時，底部出現漸層與「往下還有」提示（使用者看得出能捲）
 function cue() { const c = $('#card'); if (!c) return; c.classList.toggle('more', matchMedia('(min-width:900px)').matches && c.scrollHeight > c.clientHeight + 4 && c.scrollTop + c.clientHeight < c.scrollHeight - 4); }
 // 流程步驟換行後，每列最後一步不畫往右的箭頭（箭頭會指到框外）
@@ -321,7 +321,7 @@ const flowArrows = (only) => (only ? [only] : document.querySelectorAll('.lk-flo
 function fitCard(shrinkOnly) { const cd = $('#card'); if (cd) { cd.style.flex = ''; cd.classList.remove('fill'); } fitCard0(shrinkOnly);
   // 記憶點、開關卡內容少：字級到頂後讓內容撐滿卡片（CSS .fill），其他卡內容矮就收高面板
   if (cd && matchMedia('(min-width:900px)').matches && cd.querySelector('.lk-fit > .lk-memo, #lkb > .lk-tog')) cd.classList.add('fill'); else collapseCard();
-  flowArrows(); cue(); }
+  flowArrows(); cue(); fitObs?.takeRecords(); } // 量版面時自己切換的 class 不算內容變動，丟掉免得又觸發重算
 // 進卡先粗算一次，等字型、卡內圖片載完、再過兩個 frame（版面穩定）後完整重算；換卡太快時舊卡的延後重算用代號擋掉
 let fitGen = 0;
 function fitCardSettled() {
@@ -352,13 +352,15 @@ function fitCard0(shrinkOnly) { // shrinkOnly：作答後內容變長時只往�
     const cpl = (c, f) => ((T.clientWidth - gap * (c - 1)) / c - 1.8 * f - 4) / (f * 1.056); // 每行約幾字
     const C = [...new Set([1, 2, 3, 4, 5, 6].map((r) => Math.ceil(n / r)))].filter((c) => c === n || n % c === 0 || n % c >= c / 2);
     const fits = () => box.scrollHeight <= avail && [...T.children].every((e) => e.scrollWidth <= e.clientWidth + 1);
-    let best = null;
-    for (const c of C) { T.style.setProperty('--cols', c); let lo = 15, hi = 22;
+    // 15px 仍放不下（1366×657 名詞多、解釋長）：.lk-cpt 各列照自己最高那格算高（不再整齊等高），還不行 .lk-cpt2 解釋不先佔位、點開才撐開（字上限 18px）
+    T.classList.remove(...CPT); let best = null; // 名詞卡只用前兩級
+    for (let s = 0; s < 3; s++) { if (s) { if (fits()) break; T.classList.add(CPT[s - 1]); best = null; }
+    for (const c of C) { T.style.setProperty('--cols', c); let lo = 15, hi = s === 2 ? 18 : 22;
       for (let k = 0; k < 6; k++) { const mid = (lo + hi) / 2; box.style.fontSize = mid + 'px'; if (fits() && cpl(c, mid) >= 12) lo = mid; else hi = mid; }
       lo = Math.floor(lo); box.style.fontSize = lo + 'px'; const w = cpl(c, lo), sc = [fits() && w >= 12 && w <= 32 ? 1 : 0, w >= 12 ? 1 : 0, lo, -Math.abs(w - 20)];
       const d = best ? sc.findIndex((v, k) => v !== best[1][k]) : 0; if (!best || (d >= 0 && sc[d] > best[1][d])) best = [c, sc]; } // 依序比：放得下且好讀 ＞ 每行夠寬 ＞ 字大 ＞ 每行接近 20 字
-    T.style.setProperty('--cols', best[0]); box.style.fontSize = best[1][2] + 'px';
-    if (fits()) { // 放得下：多的高度先拉開格子間距（最多 40px），剩下平均撐高各列，卡片下方不留空（使用者：下面還有點空間、卡片可以有點間隔）
+    T.style.setProperty('--cols', best[0]); box.style.fontSize = best[1][2] + 'px'; }
+    if (fits() && !T.classList.contains('lk-cpt2')) { // 放得下：多的高度先拉開格子間距（最多 40px），剩下平均撐高各列，卡片下方不留空（使用者：下面還有點空間、卡片可以有點間隔）
       let lo = gap, hi = 40; for (let k = 0; k < 5; k++) { const mid = (lo + hi) / 2; T.style.gap = mid + 'px'; if (fits()) lo = mid; else hi = mid; }
       T.style.gap = Math.floor(lo) + 'px'; T.style.height = T.offsetHeight + Math.max(0, Math.floor(avail - box.scrollHeight)) + 'px'; }
     return;
@@ -378,10 +380,20 @@ function fitCard0(shrinkOnly) { // shrinkOnly：作答後內容變長時只往�
       if (!best || fit > best[2] || (fit === best[2] && (f > best[1] || (f === best[1] && hgt > best[3])))) best = [c, f, fit, hgt]; }
     G.style.setProperty(gp, best[0]); box.style.fontSize = best[1] + 'px'; if (ol) flowArrows(ol); };
   // 流程卡收緊（.tight）不沿用上一次的結論：每次先不收緊找字級，18px 仍放不下才收緊再找一次（驗收第 3 輪：進卡瞬間誤收緊後不再重判）
-  const hi0 = hi, ghost = box.querySelector('.fb-ph .ghost'); box.classList.remove('tight'); if (ghost && !shrinkOnly) ghost.hidden = false; searchCols();
+  const hi0 = hi, ghost = box.querySelector('.fb-ph .ghost'); box.classList.remove('tight'); if (ghost && !shrinkOnly) ghost.hidden = false;
+  if (!shrinkOnly) for (const c of CPT) if (box.classList.contains(c)) box.classList.remove(c);
+  searchCols();
   if (!ok() && !fitsCard() && ol) { box.classList.add('tight'); lo = 18; hi = hi0; searchCols(); }
+  // 18px 仍要卡內捲（1366×657 這類矮螢幕）：依序收緊版面再找字級（.lk-cpt 收間距、小算盤重排欄位；.lk-cpt2 小算盤算式收合成點開看、小檢查解析改佔右欄全高；.lk-cpt3 小檢查選項排兩欄；.lk-cpt4 再加寬解析欄）。放得下的尺寸不會進來
   // 小檢查：右欄先用隱形解析撐高（作答前後不跳版），題目長到 18px 也放不下時拿掉它，進卡不用捲（驗收第 3 輪 e-cl-ghg-co2e）
-  if (!ok() && !fitsCard() && ghost && !ghost.hidden) { ghost.hidden = true; lo = 18; hi = hi0; search(); }
+  // 依序試，第一個不用捲的就停；都要捲就取捲最少的
+  if (ol || ok() || fitsCard()) return;
+  const g0 = ghost && !ghost.hidden, over = () => card.scrollHeight - card.clientHeight;
+  const set = ([cs, g]) => { for (const c of CPT) if (box.classList.contains(c) !== cs.includes(c)) box.classList.toggle(c); if (ghost) ghost.hidden = !g; lo = 18; hi = hi0; search(); return ok() || fitsCard() ? -1 : over(); };
+  const lv = box.querySelector('.qwrap') ? 4 : box.querySelector('.lk-step') ? 2 : 1, S = [];
+  for (const g of g0 ? [true, false] : [false]) for (let L = 0; L <= lv; L++) S.push([CPT.slice(0, L), g]);
+  let best = null; for (const s of S) { const o = set(s); if (o < 0) return; if (!best || o < best[1]) best = [s, o]; }
+  set(best[0]);
 }
 let fitObs = null, fitRaf = 0;
 let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitCardSettled, 150); });
@@ -472,7 +484,7 @@ function lesson(r, i, id, plain = false) {
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
-    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=131').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
+    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=132').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
     if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
     fitCardSettled();

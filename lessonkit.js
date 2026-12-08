@@ -186,10 +186,13 @@ const K = {
       // 拉到 0 讓分母為 0 時（例：沒有節省→回收年限）不顯示「—」，直接寫無法計算（驗收第 1 輪觀察）
       const NA = '分母為 0，無法計算', bv = bars.map((o) => [o.label, o.fn(v)]), mx = Math.max(1e-9, ...bv.map((x) => Math.abs(x[1])).filter(Number.isFinite));
       barEl.innerHTML = bv.map(([l, n]) => `<div class="lk-bar"><span>${tx(l)}</span><i style="width:${Number.isFinite(n) ? Math.abs(n) / mx * 100 : 0}%"></i><em>${Number.isFinite(n) ? `${fmt(n, 1)}${/^[%％]/.test(bu) ? '' : bu ? ' ' : ''}${esc(bu)}` : '無法計算'}</em></div>`).join('');
-      outEl.innerHTML = outs.map((o) => { const n = o.fn(v), fin = Number.isFinite(n), res = fin ? `${fmt(n, o.digits ?? 0)}${/^[%％]/.test(o.unit || '') ? '' : ' '}${esc(o.unit || '')}` : NA, st = stepLines(o, names, v);
-        return `<div><span>${tx(o.label)}</span><bdi class="nw">${fin ? `<b>${fmt(n, o.digits ?? 0)}</b>${/^[%％]/.test(o.unit || '') ? '' : ' '}${esc(o.unit || '')}` : '<b>無法計算</b>'}</bdi>${st.length ? `<div class="lk-step"><i>算式</i>${st.map((l, j) => `<div>${l}${j === st.length - 1 ? ` ＝ <b>${res}</b>` : ''}</div>`).join('')}</div>` : fin ? '' : `<div class="lk-step"><i>算式</i><div>${NA}</div></div>`}</div>`; }).join('');
+      outEl.innerHTML = outs.map((o, i) => { const n = o.fn(v), fin = Number.isFinite(n), res = fin ? `${fmt(n, o.digits ?? 0)}${/^[%％]/.test(o.unit || '') ? '' : ' '}${esc(o.unit || '')}` : NA, st = stepLines(o, names, v);
+        return `<div${st.length ? ` data-i="${i}" class="lk-o${i === openO ? ' open' : ''}"` : ''}><span>${tx(o.label)}</span><bdi class="nw">${fin ? `<b>${fmt(n, o.digits ?? 0)}</b>${/^[%％]/.test(o.unit || '') ? '' : ' '}${esc(o.unit || '')}` : '<b>無法計算</b>'}</bdi>${st.length ? `<button type="button" class="lk-sw" aria-expanded="${i === openO}">${i === openO ? '收起算式' : '看算式'}</button><div class="lk-step"><i>算式</i>${st.map((l, j) => `<div>${l}${j === st.length - 1 ? ` ＝ <b>${res}</b>` : ''}</div>`).join('')}</div>` : fin ? '' : `<div class="lk-step"><i>算式</i><div>${NA}</div></div>`}</div>`; }).join('');
       const hit = notes.find((n) => n.fn(v)); noteEl.innerHTML = hit ? tx(hit.text) : '';
     }
+    // 矮螢幕放不下時 fitCard 加 .lk-cpt2：算式收起來，點結果或「看算式」鈕展開，一次開一個
+    let openO = -1; const tog = (e) => { const d = e.target.closest('.lk-o'); if (!d || !el.classList.contains('lk-cpt2')) return; openO = openO === +d.dataset.i ? -1 : +d.dataset.i; draw(); outEl.querySelector(`.lk-o[data-i="${d.dataset.i}"] .lk-sw`)?.focus(); };
+    outEl.onclick = tog;
     draw(); done();
   },
   // 天平：{left, right, max, lv, rv, unit, even, heavyL, heavyR}

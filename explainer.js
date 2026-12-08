@@ -55,7 +55,10 @@ export function px(name, s = 6, P = PAL.c) {
 }
 
 /* ---------- 音效：Web Audio 即時合成（啵、咻、叮、咚），音量低 ---------- */
-const SFX = { ctx: null, on: true, live: () => false,
+// 影片聲音偏好（首頁「設定」與播放器按鈕共用，存在這台裝置）
+const AK = 'ipas-xp-audio', AP = (() => { try { return { voice: true, sfx: true, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: true, sfx: true }; } })();
+const saveAP = () => { try { localStorage.setItem(AK, JSON.stringify(AP)); } catch {} };
+const SFX = { ctx: null, on: AP.sfx, live: () => false,
   init() { try { this.ctx ||= new AudioContext(); this.ctx.resume?.(); } catch { } },
   tone(f1, f2, dur, type = 'sine', vol = .03) {
     if (!this.on || !this.ctx || !this.live()) return;
@@ -121,8 +124,8 @@ function player(N, make, from) {
       <button class="pbtn-s" data-k="prev" aria-label="上一幕">${ico('prev')}<span class="xp-w"> 上一幕</span></button>
       <button class="pbtn-s" data-k="next" aria-label="下一幕"><span class="xp-w">下一幕 </span>${ico('next')}</button>
       <button class="pbtn-s" data-k="spd" aria-label="播放速度">1×</button>
-      <button class="pbtn-s" data-k="snd" aria-pressed="true">音效 開</button>
-      <button class="pbtn-s" data-k="voc" aria-pressed="true">配音 開</button>
+      <button class="pbtn-s" data-k="snd" aria-pressed="${SFX.on}">音效 ${SFX.on ? '開' : '關'}</button>
+      <button class="pbtn-s" data-k="voc" aria-pressed="${AP.voice}">配音 ${AP.voice ? '開' : '關'}</button>
       <div class="xp-chap">${N.scenes.map((s, i) => `<button title="${i + 1}. ${esc(s.title)}" aria-label="跳到第 ${i + 1} 幕：${esc(s.title)}"></button>`).join('')}</div>
       <span class="xp-now"></span>
     </div></div>`;
@@ -130,7 +133,7 @@ function player(N, make, from) {
   const q = (s) => layer.querySelector(s), B = (k) => q(`[data-k="${k}"]`);
   const V = q('.xp-V'), CAM = q('.xp-cam'), OV = q('.xp-ov'), SUB = q('.xp-sub'), box = q('.xp-box'), scr = q('.xp-screen');
   const prevOverflow = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden';
-  let si = 0, token = 0, playing = false, audio = null, speed = 1, voice = true, termEl = null, camAt = 'none', ended = false;
+  let si = 0, token = 0, playing = false, audio = null, speed = 1, voice = AP.voice, termEl = null, camAt = 'none', ended = false;
   SFX.live = () => playing;
 
   /* 工具箱（畫面檔拿去用） */
@@ -224,8 +227,8 @@ function player(N, make, from) {
     prev: () => si > 0 && begin(si - 1),
     next: () => si < N.scenes.length - 1 && begin(si + 1),
     spd: () => { speed = { 1: 1.25, 1.25: 1.5, 1.5: 1 }[speed]; B('spd').textContent = speed + '×'; V.getAnimations({ subtree: true }).forEach((a) => (a.playbackRate = speed)); if (audio) audio.playbackRate = speed; },
-    snd: () => { SFX.on = !SFX.on; B('snd').textContent = SFX.on ? '音效 開' : '音效 關'; B('snd').setAttribute('aria-pressed', SFX.on); },
-    voc: () => { voice = !voice; B('voc').textContent = voice ? '配音 開' : '配音 關'; B('voc').setAttribute('aria-pressed', voice); if (audio) audio.muted = !voice; },
+    snd: () => { SFX.on = AP.sfx = !SFX.on; saveAP(); B('snd').textContent = SFX.on ? '音效 開' : '音效 關'; B('snd').setAttribute('aria-pressed', SFX.on); },
+    voc: () => { voice = AP.voice = !voice; saveAP(); B('voc').textContent = voice ? '配音 開' : '配音 關'; B('voc').setAttribute('aria-pressed', voice); if (audio) audio.muted = !voice; },
     close,
   };
   layer.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b && act[b.dataset.k]) act[b.dataset.k](); });
