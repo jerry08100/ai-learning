@@ -646,7 +646,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 /* 驗收第 1 輪：俐方體中文字寬 1.08em（一般字 1em），關卡卡片自動放大字級時會選小一號。卡片內文改回一般字（字級回到線上版），
    表頭、小標、記憶點這些短字維持俐方體；對話框、白板另外指定俐方體 */
 .lk-fit { --f-body:var(--f-body0); font-family:var(--f-body0); }
-.lk-fit .lk-cmp thead th, .lk-fit .lk-h, .lk-fit .lk-memo { font-family:var(--f-px); }
+.lk-fit .lk-cmp thead th, .lk-fit .lk-h { font-family:var(--f-px); } /* 記憶點整段長句改一般字，像素字看久不舒服（使用者 2026-12-08） */
 .lk-fit .qwrap, .lk-fit .fb, .lk-fit .refs { --f-body:var(--f-body0); font-family:var(--f-body0); }
 .app ::-webkit-scrollbar { width:10px; height:10px; } .app ::-webkit-scrollbar-thumb { background:#3a4677; border:2px solid #0d1020; } .app ::-webkit-scrollbar-track { background:#0d1020; }
 .card, .mapview, .lside, .sh-body, .side-col { scrollbar-color:#3a4677 #0d1020; }

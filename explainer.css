@@ -75,7 +75,8 @@
 
 /* ---- 畫面元件（畫布座標，單位 px，跟著整張縮放）---- */
 .xp-fig { display:flex; flex-direction:column; align-items:center; gap:6px; }
-.xp-lab, .xp-tag, .xp-bub, .xp-term, .xp-stamp, .xp-card, .xp-opt { font-family:var(--f-px, system-ui); }
+.xp-lab, .xp-tag, .xp-bub, .xp-term, .xp-stamp, .xp-card { font-family:var(--f-px, system-ui); }
+.xp-opt { font-family:var(--f-body0, system-ui); } /* 測驗選項是整句要讀，用一般字（使用者 2026-12-08：要花時間看的用一般字） */
 .xp-lab { font-size:22px; padding:2px 10px; background:rgba(9,11,22,.85); box-shadow:0 0 0 2px #05060c; color:var(--paper, #f1ead8); }
 .xp-tag { font-size:26px; padding:8px 16px; color:var(--paper, #f1ead8); background:#1a2140;
   box-shadow:0 0 0 3px #05060c, inset 0 0 0 3px var(--line, #6f80b4); }
