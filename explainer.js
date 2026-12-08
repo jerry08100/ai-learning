@@ -56,7 +56,7 @@ export function px(name, s = 6, P = PAL.c) {
 
 /* ---------- 音效：Web Audio 即時合成（啵、咻、叮、咚），音量低 ---------- */
 // 影片聲音偏好（首頁「設定」與播放器按鈕共用，存在這台裝置）
-const AK = 'ipas-xp-audio', AP = (() => { try { return { voice: true, sfx: true, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: true, sfx: true }; } })();
+const AK = 'ipas-xp-audio', AP = (() => { try { return { voice: false, sfx: false, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: false, sfx: false }; } })();
 const saveAP = () => { try { localStorage.setItem(AK, JSON.stringify(AP)); } catch {} };
 const SFX = { ctx: null, on: AP.sfx, live: () => false,
   init() { try { this.ctx ||= new AudioContext(); this.ctx.resume?.(); } catch { } },

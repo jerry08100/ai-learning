@@ -10,7 +10,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="world.css?v=132">
+<link rel="stylesheet" href="world.css?v=133">
 <style>
   /* 世界地圖：地圖蓋滿視窗不捲動，標題與國名牌浮在上面 */
   html, body { height:100%; overflow:hidden; background:#0a1028; }
@@ -91,7 +91,7 @@
   $('setopen').onclick = () => { show(); $('setvoc').checked = ap().voice; $('setsfx').checked = ap().sfx; $('setmsg').textContent = ''; $('setin').value = ''; dlg.showModal(); };
   $('setclose').onclick = () => dlg.close();
   // 講解影片聲音（explainer.js 讀同一個 ipas-xp-audio）
-  const AK = 'ipas-xp-audio', ap = () => { try { return { voice: true, sfx: true, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: true, sfx: true }; } };
+  const AK = 'ipas-xp-audio', ap = () => { try { return { voice: false, sfx: false, ...JSON.parse(localStorage.getItem(AK)) }; } catch { return { voice: false, sfx: false }; } };
   const sv = () => { try { localStorage.setItem(AK, JSON.stringify({ voice: $('setvoc').checked, sfx: $('setsfx').checked })); } catch {} };
   $('setvoc').checked = ap().voice; $('setsfx').checked = ap().sfx; $('setvoc').onchange = $('setsfx').onchange = sv;
   $('setapply').onclick = () => {
@@ -104,7 +104,7 @@
 })();
 </script>
 <div class="veil" aria-hidden="true"></div>
-<script type="module" src="worldmap.js?v=132"></script>
+<script type="module" src="worldmap.js?v=133"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>
