@@ -48,7 +48,7 @@ export function build(portrait) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, u = x / K, v = y / K, s = ND[i * 4 + 3] / 255, s2 = N2[i * 4 + 3] / 255;
     let c = pick(WATER, .18 + s * 1.05 + (vn(u / 7, v / 4) - .5) * .16 + (fb(u * 1.5, v * 1.5) - .5) * .12);
-    if (s2 > .1 && s2 < .55 && hash(x >> 1, y) > .45) { c = FOAM; FOAMS.push([x, y]); } // 拍岸浪花：貼海岸一圈
+    if (s2 > .14 && s2 < .32) { c = c.map((ch, j) => ch * .5 + FOAM[j] * .5); FOAMS.push([x, y]); } // 拍岸浪花：貼海岸一條連續淡浪線（不用隨機白點，放大看像破圖）
     else if (s > .3 && s < .34 && hash(x >> 2, y >> 1) > .55) c = c.map((ch, j) => ch * .5 + FOAM[j] * .5); // 外圈一道淡浪線
     D[i * 4] = c[0]; D[i * 4 + 1] = c[1]; D[i * 4 + 2] = c[2]; D[i * 4 + 3] = 255;
   }
@@ -105,7 +105,7 @@ const cv = $('#cv'), wrap = $('#mapwrap'), out = cv.getContext('2d'), src = docu
 function draw() {
   g.drawImage(M.base, 0, 0);
   // 拍岸浪花：一部分輪流退下去（畫回海色）
-  g.fillStyle = '#225677'; for (const [x, y] of M.FOAMS) if (((hash(x, y) * 12 | 0) + frame) % 12 < 3) g.fillRect(x, y, 1, 1);
+  g.fillStyle = 'rgba(34,86,119,.55)'; for (const [x, y] of M.FOAMS) if (((hash(x >> 3, y >> 3) * 12 | 0) + frame) % 12 < 3) g.fillRect(x, y, 1, 1); // 一小段一小段退下去
   // 城市燈火：少數輪流暗一下
   for (const [x, y, dim] of M.WIN) if (hash(x * 7 + (frame >> 1), y) < .07) { g.fillStyle = dim; g.fillRect(x, y, 1, 1); }
   if (M.SPIRE) { const [x, y] = M.SPIRE, p = (Math.sin(frame / 3) + 1) / 2; g.fillStyle = `rgba(126,240,220,${.35 + p * .5})`; g.fillRect(x - 2, y - 3, 5, 5); g.fillStyle = '#e8fff8'; g.fillRect(x - 1, y - 2, 3, 3); }
