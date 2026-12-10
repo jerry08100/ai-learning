@@ -282,7 +282,9 @@ export function makeStage(region, { lines = [], goal = '', terms = [] } = {}) {
     raf = still ? 0 : requestAnimationFrame(frame);
   }
   if (still) SHEET.addEventListener('load', () => frame(performance.now()), { once: true });
-  return {
+  let lastFit = null; // 立繪還沒載入時寬度是 0，手機白板放大量不到立繪：載入後照上次的參數再 fit 一次
+  el.querySelectorAll('.st-pt img').forEach((im) => im.addEventListener('load', () => lastFit && api.fit(...lastFit), { once: true }));
+  const api = {
     el,
     host: $('.st-view'), // 對話框放這裡：電腦版疊在場景下方、手機版接在場景下面
     say(who, i) { // 換一句台詞：誰在講（亮起來）、白板換成這句的示意（事先排好的 PLAN[i]）
@@ -294,8 +296,8 @@ export function makeStage(region, { lines = [], goal = '', terms = [] } = {}) {
     // 字級照 v124 對話卡的算法（v124Font），保證不小於線上版；場景高度＝卡片可用高度 − 對話框高度，寬度在 3.2～4.2 倍高之間（白板夠大、兩個人物離白板夠遠）。
     // 量對話框高度時先放一顆「重看」鈕，最後一句多出按鈕時場景不會跳。
     fit(row, names = [], longest = '') {
-      row.style.fontSize = ''; const pic = $('.st-pic'), box = el.parentElement, card = el.closest('#card');
-      pic.style.removeProperty('--ph'); pic.style.removeProperty('--pw');
+      lastFit = [row, names, longest]; row.style.fontSize = ''; const pic = $('.st-pic'), box = el.parentElement, card = el.closest('#card');
+      pic.style.removeProperty('--ph'); pic.style.removeProperty('--pw'); pic.style.removeProperty('--zoom'); scene.style.transformOrigin = `${(bx / SW * 100).toFixed(2)}% 40%`;
       if (matchMedia('(min-width:900px)').matches && row.isConnected && box && card && el.clientHeight) {
         row.style.fontSize = v124Font(box, card, box.querySelector(':scope > .lk-h')?.innerHTML, names[0] || '', longest) * 1.111 + 'px';
         const foot = row.querySelector('.lk-foot'), probe = foot && !foot.querySelector('.lk-replay') ? foot.appendChild(Object.assign(document.createElement('button'), { className: 'lk-replay', textContent: '↻ 重看' })) : null;
@@ -310,9 +312,15 @@ export function makeStage(region, { lines = [], goal = '', terms = [] } = {}) {
         const H0 = pic.offsetHeight, over = document.documentElement.scrollHeight - innerHeight, H = Math.min(H0 - Math.max(0, over), pic.clientWidth * 1.12);
         if (H < H0) pic.style.setProperty('--ph', Math.floor(Math.max(140, H)) + 'px');
         if (probe) { probe.remove(); if (nx) nx.textContent = t0; }
+        // 白板放大（任務F：場景被壓矮時白板跟著縮，375×667 白板字只剩 7px）：縮放倍數照場景高度加大，白板寬不碰到兩側立繪露出的部分；
+        // 縮放中心的 y 讓白板上緣固定在場景頂下方約 4%（world 上移 6% 後的 10%），放到最大 2.49 倍時下緣在場景 95%
+        const P = pic.getBoundingClientRect(), side = Math.max(...[ptN, ptM].map((p) => { const r = p.querySelector('img').getBoundingClientRect(); return Math.max(0, Math.min(r.right, P.right) - Math.max(r.left, P.left)); }));
+        const z = Math.max(1.45, Math.min(2.49, (P.width - 2 * side - 8) / (P.height * 16 / 9 * BW / SW)));
+        pic.style.setProperty('--zoom', z.toFixed(3)); scene.style.transformOrigin = `${(bx / SW * 100).toFixed(2)}% ${((10 - 21.85 * z) / (1 - z)).toFixed(2)}%`;
       }
       setBoard(cur); // 尺寸變了，白板字重新量、收進框內
     },
     stop() { stopped = true; cancelAnimationFrame(raf); },
   };
+  return api;
 }

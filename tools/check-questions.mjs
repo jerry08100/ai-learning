@@ -50,8 +50,14 @@ const net = JSON.parse(fs.readFileSync('net-quiz.json', 'utf8'));
 const netLongest = net.filter((x) => { const L = x.options.map((o) => [...o].length); return L[x.answer] === Math.max(...L); });
 const netCap = Math.floor(net.length / 4) + 1;
 if (netLongest.length > netCap) errors.push(`net 題正解是最長選項 ${netLongest.length}/${net.length} 題,超過上限 ${netCap}(${netLongest.map((x) => x.id).join('、')})`);
+// 6) net 正解長度排名分布:排名 = 1 + 比正解長的選項數(並列算同名次);任一排名 > ceil(題數×0.4) 就報錯
+const netRank = {};
+for (const x of net) { const L = x.options.map((o) => [...o].length); const r = 1 + L.filter((l) => l > L[x.answer]).length; (netRank[r] ||= []).push(x.id); }
+const rankCap = Math.ceil(net.length * 0.4);
+for (const [r, ids] of Object.entries(netRank)) if (ids.length > rankCap) errors.push(`net 題正解長度排第 ${r} 的有 ${ids.length} 題,超過上限 ${rankCap}(${ids.join('、')})`);
+const rankStr = Object.keys(netRank).sort().map((r) => `第${r}:${netRank[r].length}`).join(' ');
 
-console.log(`題數 ${q.length}|帶圖題 ${withImg.length}|assets 圖 ${assets.length}|net 正解最長 ${netLongest.length}/${net.length}`);
+console.log(`題數 ${q.length}|帶圖題 ${withImg.length}|assets 圖 ${assets.length}|net 正解最長 ${netLongest.length}/${net.length}|net 正解長度排名 ${rankStr}`);
 if (warns.length) { console.log('\n提醒:'); warns.forEach((w) => console.log('  - ' + w)); }
 if (errors.length) { console.log('\n錯誤:'); errors.forEach((e) => console.log('  ✗ ' + e)); console.log(`\n共 ${errors.length} 個錯誤`); process.exit(1); }
 console.log('\n✓ 全部通過');
