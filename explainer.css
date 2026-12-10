@@ -21,6 +21,7 @@
   animation:xp-pan 24s ease-in-out infinite alternate; }
 .xp-bg::after { content:""; position:absolute; inset:0; background:radial-gradient(70% 60% at 50% 45%, rgba(13,16,32,.15), rgba(9,11,22,.7)); }
 @keyframes xp-pan { to { transform:translate(-14px, -8px) scale(1.02); } }
+.xp-wb { opacity:0; transition:opacity .4s; } .xp-V.wb .xp-wb { opacity:1; } /* 白板：只有 board: 1 的幕顯示 */
 .xp-cam, .xp-ov { position:absolute; left:0; top:0; width:1280px; height:720px; transform-origin:0 0; }
 .xp-ov { pointer-events:none; }
 .xp-V .o { position:absolute; translate:-50% -50%; white-space:nowrap; }
@@ -72,6 +73,11 @@
   .xp-box { padding:10px; }
 }
 @media (max-height:500px) { .xp-w { display:none; } .xp-box { gap:5px; padding:8px 10px; } .xp-layer .pbtn-s { min-height:30px; padding:5px 9px; } }
+/* 手機橫拿（矮螢幕）：畫面只剩約 480px 寬，2.3cqw 字幕只有 11px；主持人藏起來、字幕拉到幾乎全寬、至少 14px */
+@media (orientation:landscape) and (max-height:500px) {
+  .xp-hosts { display:none; }
+  .xp-sub { max-width:97cqw; bottom:.6cqw; padding:2px 8px; font-size:max(14px, 2.3cqw); line-height:1.4; }
+}
 
 /* ---- 畫面元件（畫布座標，單位 px，跟著整張縮放）---- */
 .xp-fig { display:flex; flex-direction:column; align-items:center; gap:6px; }

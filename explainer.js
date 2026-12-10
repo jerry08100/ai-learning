@@ -3,7 +3,8 @@
 // 每支片三個檔（都在 explain/ 下）：
 //   <id>_旁白稿.json  唯一來源（幕、句、who、術語說明）→ py -I tools/explain-voice.py explain/<id>_旁白稿.json
 //   <id>_旁白.js      上面那支腳本產生（每句 mp3 路徑＋秒數），別手改
-//   <id>.js           畫面：export default (k) => ({ 幕id: { build(c), cues:[第1句動作, …], ask?(c) } })，k＝本檔的工具箱
+//   <id>.js           畫面：export default (k) => ({ 幕id: { board?, build(c), cues:[第1句動作, …], ask?(c) } })，k＝本檔的工具箱
+//                     背景牆上的白板預設不顯示（scene-<region>-wall.webp）；主要內容畫在白板範圍（x 442～812、y 165～412）的幕才寫 board: 1
 // 新增一支：寫旁白稿 → 跑配音腳本 → 照 net-01.js 寫畫面 → world.js 的 XP 集合加上該知識點 id（互動課第一張卡就會出現「▶ 講解影片」）
 // 教法與防破圖規則：影音App運作原理/教學影片做法_給學習世界地圖.md
 const HERE = new URL('.', import.meta.url), VER = new URL(import.meta.url).search;
@@ -114,7 +115,7 @@ function player(N, make, from) {
     <div class="xp-top"><b class="xp-ttl">講解影片｜${esc(N.title)}</b><button class="pbtn-s xp-x" data-k="close" aria-label="關閉講解影片">關閉</button></div>
     <div class="xp-stagebox">
       <div class="xp-screen">
-        <div class="xp-V"><div class="xp-bg" style="background-image:url('${ART}scene-${N.region}.webp')"></div><div class="xp-cam"></div>
+        <div class="xp-V"><div class="xp-bg" style="background-image:url('${ART}scene-${N.region}-wall.webp')"></div><div class="xp-bg xp-wb" style="background-image:url('${ART}scene-${N.region}.webp')"></div><div class="xp-cam"></div>
           <div class="xp-hosts">${['npc', 'me'].map((w) => `<div class="xp-host ${w}${w === 'npc' && FLIP.has(N.region) ? ' flip' : ''}" data-who="${w}"><img src="${ART}${w === 'npc' ? 'npc-' + N.region : 'me'}.webp" alt="" width="104" height="113"><span>${esc(N[w])}</span></div>`).join('')}</div>
           <div class="xp-ov"></div></div>
         <div class="xp-start"><p class="xp-kicker">協定燈塔島・講解影片</p><h2>${esc(N.title)}</h2><p>約 ${Math.max(1, Math.round(total / 60))} 分鐘・${N.scenes.length} 幕・中文配音＋字幕</p><button class="pbtn" data-k="go">${ico('play')} 開始播放</button></div>
@@ -195,7 +196,7 @@ function player(N, make, from) {
   async function scene(i) {
     const t = ++token, sc = N.scenes[i], def = S[sc.id] || { cues: [] }, c = {};
     stopAudio(); anims().forEach((a) => a.cancel()); CAM.innerHTML = ''; OV.innerHTML = ''; termEl = null; camAt = 'none'; SUB.innerHTML = ''; ended = false;
-    si = i; ui(); def.build && def.build(c);
+    si = i; ui(); V.classList.toggle('wb', !!def.board); def.build && def.build(c);
     setPlaying(true);
     A(CAM, [{ opacity: 0, translate: '0 28px' }, { opacity: 1, translate: '0 0' }], { duration: 400, fill: 'none' });
     if (!(await wait(150)) || t !== token) return;

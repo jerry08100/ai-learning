@@ -64,7 +64,7 @@ export default (k) => {
         (c) => { out(c.b); pop(T('QUIC 自己補回可靠傳輸', 640, 170, 'ok'), 400); },
       ],
     },
-    fast: {
+    fast: { board: 1,
       build(c) { pair(c, '瀏覽器', '伺服器', false); },
       cues: [
         (c) => { fly(c.L, c.R, tag('QUIC＋TLS 1.3', 'gold'), '', 900, 800, () => fly(c.R, c.L, tag('OK', 'teal'), '', 900, 0)); pop(T('加密連線：一次來回', 640, 200, 'ok'), 2800); },

@@ -21,7 +21,7 @@ export default (k) => {
           ['1', '2', '3'].forEach((t, i) => fly(c.L, c.R, tag(t, 'teal'), '', 900, 900 + i * 450)); },
       ],
     },
-    phone: {
+    phone: { board: 1,
       build(c) { c.L = F('phone', 260, 330, '你'); c.R = F('phone', 1020, 330, '朋友'); show(c.L, c.R); },
       cues: [
         (c) => { fly([320, 200], [960, 200], px('packet', 4), '', 700, 300); pop(B('喂？', 640, 200), 700); },
@@ -30,7 +30,7 @@ export default (k) => {
         () => { stamp(px('check', 6), 260, 480, 300, true); stamp(px('check', 6), 1020, 480, 600, true); },
       ],
     },
-    hs: {
+    hs: { board: 1,
       build(c) { c.L = F('pc', 230, 340, '用戶端'); c.R = F('server', 1050, 340, '伺服器'); show(c.L, c.R); },
       cues: [
         (c) => { pop(T('三向交握', 640, 175, 'gold'), 300); },
@@ -40,7 +40,7 @@ export default (k) => {
         () => { pop(F('hourglass', 470, 520, '', 5), 200); pop(T('至少一次 RTT', 700, 520, 'gold'), 600); cam(640, 360, 1.05); back(2400); },
       ],
     },
-    why3: {
+    why3: { board: 1,
       build() {},
       cues: [
         (c) => { c.b = B('兩步不夠嗎？', 640, 200); pop(c.b, 200); },
@@ -48,7 +48,7 @@ export default (k) => {
         () => { pop(F('packet', 290, 490, '殘留的舊 SYN', 5, '#9aa3b8'), 200); stamp(px('cross', 6), 450, 480, 1200); pop(T('不會當成新連線', 760, 490, 'gold'), 1800); },
       ],
     },
-    seq: {
+    seq: { board: 1,
       build(c) { c.R = F('server', 1080, 330, '收方'); pop(c.R); },
       cues: [
         () => { pop(T('序號：每個位元組都有編號', 600, 190, 'gold'), 300); },

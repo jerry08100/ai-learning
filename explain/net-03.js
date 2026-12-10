@@ -74,7 +74,7 @@ export default (k) => {
           later(2200, () => { txt(c.ca, '快取：新位址'); c.ca.firstChild.classList.replace('bad', 'ok'); fly(c.L, c.N, pkt(TEAL), '', 700, 200, () => stamp(px('check', 6), 900, 470, 0, true)); }); },
       ],
     },
-    records: {
+    records: { board: 1,
       build(c) { c.r = [['A', '名字 → IPv4 位址', 'gold'], ['AAAA', '名字 → IPv6 位址', 'gold'], ['CNAME', '名字 → 另一個名字（別名）', ''], ['MX', '這個網域的收信伺服器', ''], ['NS', '這個網域由誰負責', '']]
         .map(([a, b, cls], i) => [T(a, 380, 180 + i * 85, cls || 'teal'), T(b, 730, 180 + i * 85)]); c.r.flat().forEach(k.hide); },
       cues: [

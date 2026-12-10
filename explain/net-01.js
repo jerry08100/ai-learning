@@ -79,7 +79,7 @@ export default (k) => {
         (c) => { stream(c.ln, LOCK, 1, 3, 2000); stream(c.ln, LOCK, -1, 2, 2000); cam(640, 330, 1.08); back(2200); },
       ],
     },
-    http: {
+    http: { board: 1,
       build(c) { pair(c, '瀏覽器', '伺服器', 330); show(c.L, c.R, c.ln); },
       cues: [
         () => { [['1 DNS', 'ok'], ['2 TCP', 'ok'], ['3 TLS', 'ok'], ['4 HTTP', 'gold']].forEach(([t, cls], i) => pop(T(t, 400 + i * 160, 190, cls), i * 300)); },

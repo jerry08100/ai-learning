@@ -27,7 +27,7 @@ export default (k) => {
         (c) => { out(c.b); pop(T('一連上就自動拿到位址', 980, 470, 'ok'), 400); },
       ],
     },
-    ranges: {
+    ranges: { board: 1,
       build() {},
       cues: [
         () => { pop(T('RFC 1918：三段私有位址', 640, 175, 'gold'), 200); },
@@ -35,7 +35,7 @@ export default (k) => {
         () => { [[330, '你家'], [950, '鄰居家']].forEach(([x, l], i) => { pop(F('house', x, 470, l, 3), 300 + i * 300); pop(T('192.168.1.10', x, 545), 1200 + i * 300); }); },
       ],
     },
-    dhcp: {
+    dhcp: { board: 1,
       build(c) { c.L = F('pc', 230, 330, '筆電', 5); c.R = F('router', 1050, 330, 'DHCP 伺服器'); show(c.L, c.R); },
       cues: [
         (c) => { c.b = B('位址誰給的？', 640, 500); pop(c.b, 200); },
@@ -53,7 +53,7 @@ export default (k) => {
         () => { pop(F('hourglass', 450, 490, '', 5), 300); pop(T('租期：到期前續約', 680, 490, 'gold'), 700); },
       ],
     },
-    mask: {
+    mask: { board: 1,
       build(c) { c.a = T('192.168.1', 520, 290, 'gold'); c.b = T('.10', 700, 290); show(c.a, c.b); },
       cues: [
         () => { pop(T('網路部分', 520, 370, 'gold'), 1200); pop(T('主機部分', 700, 370), 1700); },

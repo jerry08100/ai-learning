@@ -20,7 +20,7 @@ export default (k) => {
         () => { pop(T('它少了哪些東西？', 640, 460, 'teal'), 300); },
       ],
     },
-    bare: {
+    bare: { board: 1,
       build() {},
       cues: [
         () => { [['不交握', 340], ['不編序號', 540], ['不確認', 740], ['不重傳', 940]].forEach(([t, x], i) => pop(T(t, x, 190, 'bad'), 1400 + i * 500)); },
@@ -55,7 +55,7 @@ export default (k) => {
         (c) => { out(c.b); out(c.u); later(300, () => { pop(T('HTTP 分段傳送', 640, 180, 'gold')); pop(T('先緩衝幾秒 → 反而走 TCP', 640, 470, 'gold'), 1500); }); },
       ],
     },
-    tcp: {
+    tcp: { board: 1,
       build() {},
       cues: [
         (c) => { c.b = B('什麼時候用 TCP？', 640, 190); pop(c.b, 200); },
@@ -81,7 +81,7 @@ export default (k) => {
         () => { pop(T('取捨：放棄可靠，換低延遲', 640, 525, 'ok'), 1200); },
       ],
     },
-    quic: {
+    quic: { board: 1,
       build(c) { c.b = [['HTTP/3', '建在 QUIC 上', 270], ['QUIC', '可靠傳輸・壅塞控制・加密', 360], ['UDP', '本身什麼都不保證', 450]].map(([n, d, y]) => bar(n, d, y)); c.b.forEach(k.hide); },
       cues: [
         (c) => { pop(c.b[2], 200); c.b[2].firstChild.classList.add('on'); c.g = T('上層可以自己補', 640, 170, 'gold'); pop(c.g, 1500); },

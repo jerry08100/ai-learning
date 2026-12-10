@@ -190,9 +190,9 @@ export default {
    "lines": [
     {
      "who": "npc",
-     "t": "第一是〔信令〕：雙方先透過某個伺服器，交換連線描述 SDP 和候選位址。",
-     "a": "audio/net-11/signal_1_07611b77.mp3",
-     "d": 8.14
+     "t": "其中一個是〔信令〕：雙方透過某個伺服器，交換連線描述 SDP 和候選位址。",
+     "a": "audio/net-11/signal_1_f888c5d2.mp3",
+     "d": 8.33
     },
     {
      "who": "npc",
@@ -229,6 +229,18 @@ export default {
      "t": "所以 WebRTC 也不是完全不需要伺服器！",
      "a": "audio/net-11/stun_4_eac2a5e6.mp3",
      "d": 3.7
+    },
+    {
+     "who": "npc",
+     "t": "對。而且 STUN 查到的公開位址，本身就是候選位址，也要靠信令交給對方。",
+     "a": "audio/net-11/stun_5_f6dc1831.mp3",
+     "d": 8.23
+    },
+    {
+     "who": "npc",
+     "t": "所以查位址和交換位址沒有固定先後，常常交錯進行。",
+     "a": "audio/net-11/stun_6_ec380ddb.mp3",
+     "d": 6.17
     }
    ]
   },

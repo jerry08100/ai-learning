@@ -47,7 +47,7 @@ export default (k) => {
         () => { pop(T('網域相符', 960, 340, 'ok'), 200); pop(T('沒有過期', 960, 420, 'ok'), 900); pop(T('一項不對就警告', 960, 500, 'bad'), 2200); },
       ],
     },
-    hs: {
+    hs: { board: 1,
       build(c) { pair(c, '用戶端', '伺服器', 330, false); },
       cues: [
         (c) => { fly(c.L, c.R, tag('ClientHello', 'gold'), '', 1100, 800, () => pop(T('ClientHello：支援的加密方式', 640, 190, 'gold'))); },

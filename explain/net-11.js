@@ -29,7 +29,7 @@ export default (k) => {
         (c) => { out(c.t); pop(T('單向：Server-Sent Events', 450, 190, 'teal'), 1400); pop(T('雙向：WebSocket', 900, 190, 'ok'), 3800); },
       ],
     },
-    upgrade: {
+    upgrade: { board: 1,
       build(c) { pair(c); },
       cues: [
         (c) => { fly(c.L, c.R, tag('Upgrade: websocket', 'gold'), '', 1000, 1200, () => pop(T('HTTP 請求＋Upgrade: websocket', 640, 190, 'gold'))); },
@@ -76,8 +76,11 @@ export default (k) => {
       cues: [
         (c) => { c.S = F('server', 380, 200, 'STUN', 4); pop(c.S); fly(c.L, c.S, pkt(GOLD), '', 700, 600, () => fly(c.S, c.L, tag('公開 IP:埠', 'teal'), '', 800, 0)); pop(T('從外面看的公開 IP 和埠', 380, 300, 'teal'), 2400); },
         (c) => { c.U = F('server', 900, 200, 'TURN', 4); pop(c.U); via(c.L, c.U, c.R, pkt(GOLD), 1400); pop(T('最後手段・很耗頻寬', 900, 300, 'bad'), 3200); },
-        (c) => { pop(T('ICE：逐一試，挑能通的', 640, 420, 'gold'), 300); [0, 700].forEach((d) => fly(c.L, c.R, pkt(TEAL), '', 900, 1000 + d)); },
-        () => { pop(T('還是需要伺服器', 640, 510, 'ok'), 400); },
+        (c) => { c.ice = T('ICE：逐一試，挑能通的', 640, 420, 'gold'); pop(c.ice, 300); [0, 700].forEach((d) => fly(c.L, c.R, pkt(TEAL), '', 900, 1000 + d)); },
+        (c) => { c.need = T('還是需要伺服器', 640, 510, 'ok'); pop(c.need, 400); },
+        // STUN 查到的位址＝候選位址，也走信令交出去：跟信令沒有固定先後
+        (c) => { out(c.ice); out(c.need); fly(c.S, c.R, tag('候選位址', 'teal'), '', 1100, 900); c.cand = T('STUN 查到的＝候選位址', 640, 420, 'teal'); pop(c.cand, 2200); pop(T('也靠信令交給對方', 640, 510, 'teal'), 3400); },
+        (c) => { out(c.cand); pop(T('查位址、換位址：交錯進行', 640, 420, 'gold'), 400); },
       ],
     },
     media: {
