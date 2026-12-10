@@ -180,7 +180,8 @@ function player(N, make, from) {
   function hostOn(who) { layer.querySelectorAll('.xp-host').forEach((h) => h.classList.toggle('on', h.dataset.who === who)); }
   function say(line) {
     return new Promise((res) => {
-      SUB.innerHTML = subHTML(line.t); hostOn(line.who || 'npc');
+      const who = line.who || 'npc'; // 講者小頭像：手機橫拿主持人藏起來時才顯示（CSS），看得出誰在講
+      SUB.innerHTML = `<i class="xp-face${who === 'npc' && FLIP.has(N.region) ? ' flip' : ''}" title="${esc(N[who])}"><img src="${ART}${who === 'npc' ? 'npc-' + N.region : 'me'}.webp" alt="${esc(N[who])}"></i><span class="xp-st">${subHTML(line.t)}</span>`; hostOn(who);
       // 術語出場：唸到那個詞的時候，名詞卡滑下＋叮（字幕裡同時換色）
       const plain = line.t.replace(/[〔〕]/g, ''); let m; const re = /〔(.+?)〕/g;
       while ((m = re.exec(line.t))) { const at = plain.indexOf(m[1]), nm = m[1]; later(Math.max(0, line.d * 1000 * at / plain.length - 200), () => term(nm)); }

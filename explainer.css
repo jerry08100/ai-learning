@@ -43,7 +43,7 @@
 .xp-sub { position:absolute; left:50%; bottom:1.2cqw; translate:-50% 0; width:max-content; max-width:74cqw; box-sizing:border-box; pointer-events:none;
   padding:.7cqw 1.6cqw; font-family:var(--f-body0, system-ui); font-size:2.3cqw; line-height:1.5; text-align:center; color:var(--paper, #f1ead8);
   background:rgba(9,11,22,.9); box-shadow:0 0 0 .16cqw #05060c, inset 0 0 0 .16cqw var(--line, #6f80b4); text-shadow:0 1px 0 #000; }
-.xp-sub:empty { display:none; }
+.xp-sub:empty { display:none; } .xp-face { display:none; } /* 講者小頭像只在手機橫拿（主持人藏起）時出現 */
 .xp-ln { display:block; }
 .xp-sub em { font-style:normal; color:var(--gold-hi, #f3d48e); white-space:nowrap; }
 .xp-sub .nw { font-weight:400; white-space:nowrap; }
@@ -76,6 +76,9 @@
 /* 手機橫拿（矮螢幕）：畫面只剩約 480px 寬，2.3cqw 字幕只有 11px；主持人藏起來、字幕拉到幾乎全寬、至少 14px */
 @media (orientation:landscape) and (max-height:500px) {
   .xp-hosts { display:none; }
+  .xp-sub { display:flex; align-items:center; gap:.5em; text-align:left; } .xp-st { flex:1; min-width:0; }
+  .xp-face { display:block; flex:none; width:2.2em; height:2.2em; overflow:hidden; background:#141a33; box-shadow:0 0 0 2px #05060c, inset 0 0 0 2px var(--gold2, #d8b46a); }
+  .xp-face img { width:100%; height:100%; object-fit:cover; object-position:50% 8%; image-rendering:pixelated; display:block; } .xp-face.flip img { scale:-1 1; }
   .xp-sub { max-width:97cqw; bottom:.6cqw; padding:2px 8px; font-size:max(14px, 2.3cqw); line-height:1.4; }
 }
 
