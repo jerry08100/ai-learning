@@ -1,7 +1,8 @@
 // node core.test.mjs  — 邏輯壞掉就會 throw。
 import assert from 'node:assert';
 import { nextBox, isMastered, scoreExam, progressStats, wrongQuestionIds, toMarkdown, reviewPriority,
-  bankOf, levelOf, isOfficial, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill } from './core.js';
+  bankOf, levelOf, isOfficial, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill,
+  FADE, DAY, LONG, okNote, isFaded, fadedIds, fadeFix, fadeUp, learned, fadeStart } from './core.js';
 
 // 出題優先序:錯題(0) < 沒做過(1) < 做過未掌握(2) < 已掌握(3)
 assert.equal(reviewPriority({ box: 1, attempts: 2, wrong: 1 }), 0);
@@ -141,6 +142,54 @@ assert.equal(firstLevelWith(bank, bankOf('official')), '初級');
   const pa = { id: 'x1', level: '中級', subject: '中1', source: 'ipasAI' }, off = { id: 'x2', level: '中級', subject: '中1' };
   assert.ok(bankOf('ipasAI').test(pa) && !bankOf('ipasAI').test(off));
   assert.ok(!isOfficial(pa) && isOfficial(off) && !bankOf('official').test(pa));
+}
+
+// 褪色複習（finH）：1／3／7／21 天到期褪色，答對升級，21 天那級答對後長期記住
+{
+  const T0 = 1e12, D = DAY;
+  assert.deepEqual(FADE, [1, 3, 7, 21]);
+  const v = okNote(T0); assert.deepEqual(v, { s: 'ok', t: T0, lv: 0, f: T0 });
+  assert.ok(!isFaded(v, T0 + D - 1), '未滿 1 天不褪色'); assert.ok(isFaded(v, T0 + D), '滿 1 天褪色');
+  assert.ok(!isFaded({ s: 'rv', t: 0, lv: 0, f: 0 }, T0), '待複習不算褪色');
+  assert.ok(!isFaded({ s: 'ok', t: 0, lv: LONG, f: 0 }, T0), '長期記住不褪色');
+  // 升級：lv0→1 重新計時，3 天後才再褪色
+  const st = { notes: { a: okNote(T0), b: okNote(T0) }, rv: {} };
+  assert.deepEqual(fadedIds(st, T0 + 2 * D), ['a', 'b']);
+  assert.equal(fadeUp(st, 'a', T0 + 2 * D), true); assert.equal(st.notes.a.lv, 1); assert.equal(st.notes.a.t, T0 + 2 * D, '升級要更新 t 給同步比新舊');
+  assert.ok(!isFaded(st.notes.a, T0 + 4 * D)); assert.ok(isFaded(st.notes.a, T0 + 5 * D));
+  for (let i = 0; i < 5; i++) fadeUp(st, 'a', T0); assert.equal(st.notes.a.lv, LONG, '上限＝長期記住');
+  assert.ok(!isFaded(st.notes.a, T0 + 999 * D));
+  // 答錯：轉待複習、題目進清單；之後答對回到熟練 lv0
+  rvAdd(st, 'qb', 'b', T0 + 3 * D); assert.equal(st.notes.b.s, 'rv'); assert.deepEqual(fadedIds(st, T0 + 3 * D), []);
+  rvClear(st, 'qb', T0 + 4 * D); assert.deepEqual(st.notes.b, okNote(T0 + 4 * D));
+  assert.equal(fadeUp(st, 'b', T0) && fadeUp({ notes: { x: { s: 'rv', t: 0 } } }, 'x'), false, '不是熟練不能升級');
+  // 舊進度：沒有 lv／f 的 ok 當 lv0、f＝第一次開新版那天 + id 雜湊 0～6 天，t 不動；不管哪天才開新版都不會一載入就褪色
+  const mk = () => ({ notes: { p: { s: 'ok', t: 5 }, q: { s: 'ok', t: 6 }, r: { s: 'rv', t: 7 } }, passed: { 'plain:0': 5 }, rv: { qq: { n: 'r', t: 7 } } });
+  for (const day of [0, 8, 45]) { const now = T0 + day * D, o = mk(); assert.equal(fadeFix(o, now), true);
+    assert.deepEqual(o.notes.p, { s: 'ok', t: 5, lv: 0, f: fadeStart('p', now) }); assert.deepEqual(o.notes.r, { s: 'rv', t: 7 });
+    assert.deepEqual(fadedIds(o, now), [], `第 ${day} 天才開新版也不會一開就褪色`); assert.equal(fadeFix(o, now + D), false, '補過不重補'); }
+  const days = new Set(Array.from({ length: 50 }, (_, i) => (fadeStart(`n${i}`, T0) - T0) / D)); assert.ok(days.size > 3 && Math.max(...days) <= 6, '分散在一週內');
+  // 跨裝置模擬（照 world.js 開頁順序）：雲端舊格式 → A 第 0 天、B 第 2 天各自補出不同 f；同步後收斂、之後不再上傳，兩台 f 相同
+  { const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
+    let remote = mk(); const A = mk(), B = mk(), pushes = [];
+    const open = (S, now) => { fadeFix(S, now); const m = mergeWorld(S, remote); Object.keys(S).forEach((x) => delete S[x]); Object.assign(S, m); fadeFix(S, now);
+      const p = canon(m) !== canon(remote); if (p) remote = structuredClone(m); pushes.push(p); };
+    [[A, 0], [B, 2], [A, 3], [B, 4], [A, 5], [B, 6]].forEach(([S, d]) => open(S, T0 + d * D));
+    assert.deepEqual(pushes, [true, true, false, false, false, false]); assert.deepEqual(A.notes, B.notes); }
+  // t 平手：不管誰當本機都選同一筆（lv 高者，再比 f 大者）
+  const x1 = { s: 'ok', t: 5, lv: 1, f: 9 }, x2 = { s: 'ok', t: 5, lv: 0, f: 20 }, x3 = { s: 'ok', t: 5, lv: 1, f: 12 };
+  assert.deepEqual(mergeWorld({ notes: { p: x1 } }, { notes: { p: x2 } }).notes.p, x1); assert.deepEqual(mergeWorld({ notes: { p: x2 } }, { notes: { p: x1 } }).notes.p, x1);
+  assert.deepEqual(mergeWorld({ notes: { p: x1 } }, { notes: { p: x3 } }).notes.p, x3); assert.deepEqual(mergeWorld({ notes: { p: x3 } }, { notes: { p: x1 } }).notes.p, x3);
+  assert.deepEqual(mergeWorld({ notes: { p: { s: 'rv', t: 5 } } }, { notes: { p: x2 } }), mergeWorld({ notes: { p: x2 } }, { notes: { p: { s: 'rv', t: 5 } } }), '狀態不同也一致');
+  // 同步合併：新欄位跟著整筆走，升級過（t 較新）的那台贏
+  const m = mergeWorld({ notes: { p: { s: 'ok', t: 9, lv: 2, f: 9 } } }, { notes: { p: { s: 'ok', t: 5, lv: 0, f: 5 } } });
+  assert.deepEqual(m.notes.p, { s: 'ok', t: 9, lv: 2, f: 9 });
+  // 讀完一則：第一次→lv0；重讀沒褪色的不打回 0；重讀褪色的算複習一次；還有待複習→rv
+  const s2 = { notes: { k: { s: 'ok', t: 1, lv: 2, f: T0 } } };
+  learned(s2, 'k', 0, T0 + D); assert.equal(s2.notes.k.lv, 2);
+  learned(s2, 'k', 0, T0 + 7 * D); assert.equal(s2.notes.k.lv, 3);
+  learned(s2, 'n', 0, T0); assert.deepEqual(s2.notes.n, okNote(T0));
+  learned(s2, 'n', 1, T0); assert.equal(s2.notes.n.s, 'rv');
 }
 
 console.log('PASS');

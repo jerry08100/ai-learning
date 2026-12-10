@@ -315,7 +315,7 @@ function buildKnowIndex() {
 // 太常見的字沒有鑑別力:「ai」出現在 36% 的題目裡、「訓練」36%、「in」25%,拿它們當命中證據
 // 等於整章亂掛(2026-09-16 驗收實測:322 題課程題單靠「ai」就被掛上同一張卡)。
 // 門檻＝在題庫的出現率超過 15%;tools/check-knowledge.mjs 會重算出現率,超標又不在這張表就 WARN。
-const K_STOP = new Set(['ai', '訓練', 'in']);
+const K_STOP = new Set(['ai', '訓練', 'in', '輸出']); // 輸出：2026-12 題庫出現率 17%
 const kKeys = (n) => n._keys || (n._keys = [...new Set([
   ...(n.topics || []),
   ...String(n.title || '').split(/[\s,，、：:（）()／/]+/),

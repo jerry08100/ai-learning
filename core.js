@@ -136,11 +136,14 @@ export function toMarkdown(questions, progress, title = 'iPAS 筆記') {
 // 世界地圖進度跨裝置合併（v119）：不互蓋，兩邊取聯集——知識點取較新的一筆、試煉通過取較早的時間；
 // 任一邊按過「清除進度」(resetAt) 就丟掉比它舊的紀錄，免得被另一台的舊進度救回來。cur（勇者位置）以本機為準。
 // rv（複習清單）跟 notes 同規則：每題取較新的一筆，答對移除留 ok:1 當記號，另一台的舊「待複習」才不會把它加回來。
+// v 比 w 新？t 大者勝；t 平手依序比 lv 高、f 大、整筆字串，兩台不管誰當本機都選到同一筆（finH3）
+const newer = (v, w) => { for (const k of ['t', 'lv', 'f']) { const a = v?.[k] ?? -1, b = w?.[k] ?? -1; if (a !== b) return a > b; }
+  return JSON.stringify(v) > JSON.stringify(w); };
 export function mergeWorld(local = {}, remote = {}) {
   const r = Math.max(local.resetAt || 0, remote.resetAt || 0), out = { notes: {}, passed: {}, rv: {}, cur: local.cur || remote.cur };
   if (r) out.resetAt = r;
   for (const s of [local, remote]) {
-    for (const f of ['notes', 'rv']) for (const [id, v] of Object.entries(s[f] || {})) if ((v?.t || 0) >= r && (!out[f][id] || (v.t || 0) > (out[f][id].t || 0))) out[f][id] = v;
+    for (const f of ['notes', 'rv']) for (const [id, v] of Object.entries(s[f] || {})) if ((v?.t || 0) >= r && (!out[f][id] || newer(v, out[f][id]))) out[f][id] = v;
     for (const [k, t] of Object.entries(s.passed || {})) if ((+t || 0) >= r && !(out.passed[k] <= +t)) out.passed[k] = +t;
   }
   return out;
@@ -155,9 +158,35 @@ export function rvAdd(st, qid, n, t = Date.now()) { (st.rv ||= {})[qid] = { n, t
 export function rvClear(st, qid, t = Date.now()) {
   const v = st.rv?.[qid]; if (!v || v.ok) return false;
   st.rv[qid] = { n: v.n, t, ok: 1 };
-  if (!rvPending(st).some((x) => x.n === v.n) && st.notes[v.n]?.s === 'rv') st.notes[v.n] = { s: 'ok', t };
+  if (!rvPending(st).some((x) => x.n === v.n) && st.notes[v.n]?.s === 'rv') st.notes[v.n] = okNote(t);
   return true;
 }
+// ---- 褪色複習（finH）：熟練的知識點過一段時間沒碰就「褪色」，答對一題確認還記得 ----
+// notes[id] = { s:'ok', t, lv, f }：lv 0～3 對應 FADE 的天數，f＝這一級開始計時的時間；lv 4＝長期記住，不再褪色。
+// t 照舊是「最後異動時間」給跨裝置合併比新舊，所以升級時 t 一起更新；舊進度補 f 時不動 t。
+export const FADE = [1, 3, 7, 21], DAY = 864e5, LONG = FADE.length;
+export const okNote = (t = Date.now(), lv = 0) => ({ s: 'ok', t, lv, f: t });
+export const isFaded = (v, now = Date.now()) => v?.s === 'ok' && (v.lv ?? 0) < LONG && now - (v.f ?? now) >= FADE[v.lv ?? 0] * DAY;
+export const fadedIds = (st, now = Date.now()) => Object.entries(st.notes || {}).filter(([, v]) => isFaded(v, now)).map(([id]) => id);
+// 舊進度（沒有 f 的 ok）當 lv0；f＝第一次開新版那天 + 由 id 算的 0～6 天：不管哪天才開新版都不會一載入就全部褪色，分散在之後一週陸續褪色。
+// 兩台各自補出的 f 不同時，t 平手由 mergeWorld 固定選 f 大的那筆，同步一次就收斂（不會每次開頁都上傳）。回傳有沒有補
+// （驗收 H 第 2 輪：原本用固定上線日起算，晚一週才開新版的人會一次全部到期）
+export const idHash = (id) => { let h = 0; for (const c of String(id)) h = (Math.imul(h, 31) + c.codePointAt(0)) >>> 0; return h; };
+export const fadeStart = (id, now = Date.now()) => now + (idHash(id) % 7) * DAY;
+export function fadeFix(st, now = Date.now()) { let ch = false;
+  for (const [id, v] of Object.entries(st.notes || {})) if (v?.s === 'ok' && v.f == null) { v.lv ??= 0; v.f = fadeStart(id, now); ch = true; }
+  return ch; }
+// 褪色複習答對：升一級、重新計時（21 天那級答對＝長期記住）
+export function fadeUp(st, id, now = Date.now()) { const v = st.notes[id]; if (v?.s !== 'ok') return false;
+  st.notes[id] = okNote(now, Math.min((v.lv ?? 0) + 1, LONG)); return true; }
+// 讀完一則（小檢查做完）：還有待複習的題→rv；本來就熟練→褪色了就算複習一次（升級），沒褪色就不動（重讀不把等級打回 0）；第一次熟練→lv0
+export function learned(st, id, left, now = Date.now()) {
+  const v = st.notes[id];
+  if (left) st.notes[id] = { s: 'rv', t: now };
+  else if (v?.s === 'ok') { if (isFaded(v, now)) fadeUp(st, id, now); }
+  else st.notes[id] = okNote(now);
+}
+
 // 舊進度相容：v126 以前答錯標 'fail'（要整則重讀），改成 'rv'；時間不動，跨裝置合併時不會比另一台新
 export function fixFail(st) { for (const v of Object.values(st.notes || {})) if (v?.s === 'fail') v.s = 'rv'; }
 // 待複習但清單裡沒有題的知識點（舊 fail 轉來的）：補進該則的題（qsOf 回傳該則題目，取前 k 題，各台挑到的一樣；回傳 null＝這則資料沒載到，先跳過）；沒題可出就直接算熟練
@@ -165,7 +194,7 @@ export function rvFill(st, qsOf, k = 2, t = Date.now()) {
   const has = new Set(rvPending(st).map((x) => x.n)); let changed = false;
   for (const [n, v] of Object.entries(st.notes || {})) if (v?.s === 'rv' && !has.has(n)) {
     const qs = qsOf(n); if (!qs) continue; changed = true;
-    if (qs.length) qs.slice(0, k).forEach((q) => { (st.rv ||= {})[q.id] = { n, t }; }); else st.notes[n] = { s: 'ok', t };
+    if (qs.length) qs.slice(0, k).forEach((q) => { (st.rv ||= {})[q.id] = { n, t }; }); else st.notes[n] = okNote(t);
   }
   return changed;
 }

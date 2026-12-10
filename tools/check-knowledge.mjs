@@ -46,7 +46,7 @@ for (const [ch, n] of miss) warn.push(`章節「${ch}」的 ${n} 題連章節層
 // 相關度：走 chapter 退路的題，知識點關鍵字有沒有真的出現在題幹／選項／解析裡。
 // 與 app.js 的 rankByRelevance() 同規則；重疊為零＝掛的是「同章節但不對題」的知識點。
 // 與 app.js 的 K_STOP 同一張表：出現率太高的字沒有鑑別力，不能當命中證據
-const K_STOP = new Set(['ai', '訓練', 'in']);
+const K_STOP = new Set(['ai', '訓練', 'in', '輸出']);
 const keysOf = new Map(notes.map((n) => [n.id, [...new Set([
   ...(n.topics || []),
   ...String(n.title || '').split(/[\s,，、：:（）()／/]+/),
@@ -63,16 +63,25 @@ for (const k of allKeys) {
   const df = hays.reduce((a, h) => a + (h.includes(k) ? 1 : 0), 0) / hays.length;
   if (df > 0.15) warn.push(`關鍵字「${k}」出現在 ${(df * 100).toFixed(0)}% 的題目裡，鑑別力不足，建議加進 app.js 的 K_STOP`);
 }
-// 實際掛載數：app.js 的 notesFor() 只掛關鍵字真的有重疊的（零重疊寧可不掛，不硬湊覆蓋率）。
-let fbHit = 0, fbNone = 0;
+// 實際掛載數：照 app.js 的對應順序算，world-pool.json（知識大陸逐題判斷的對應）→ 題目 note → topic → chapter＋關鍵字。
+// chapter 退路只掛關鍵字真的有重疊的（零重疊寧可不掛，不硬湊覆蓋率）。
+const WP = fs.existsSync('world-pool.json') ? JSON.parse(fs.readFileSync('world-pool.json', 'utf8')) : {};
+const qids = new Set(Q.questions.map((q) => q.id));
+const inWP = new Set();
+for (const [nid, ids] of Object.entries(WP)) {
+  if (!seen.has(nid)) fail.push(`world-pool.json: 知識點 ${nid} 不存在`);
+  for (const id of ids) { if (!qids.has(id)) fail.push(`world-pool.json: ${nid} 指到不存在的題目 ${id}`); inWP.add(id); }
+}
+let wpHit = 0, noteHit = 0, tHit = 0, fbHit = 0, fbNone = 0;
 const bySrc = new Map();
 for (const q of Q.questions) {
   const src = q.source || '歷屆';
   if (!bySrc.has(src)) bySrc.set(src, [0, 0]);
   const row = bySrc.get(src);
   row[0]++;
-  if (q.note) { if (q.note.length) row[1]++; continue; } // note 空清單＝明確不掛
-  if (byTopic.has(norm(q.topic))) { row[1]++; continue; }
+  if (inWP.has(q.id)) { wpHit++; row[1]++; continue; } // 在對應表的題目，前端只看對應表，note／topic 都不看
+  if (q.note) { if (q.note.length) { noteHit++; row[1]++; } else fbNone++; continue; } // note 空清單＝明確不掛
+  if (byTopic.has(norm(q.topic))) { tHit++; row[1]++; continue; }
   const pool = byChap.get(q.chapter);
   if (!pool) { fbNone++; continue; }
   const hay = norm(`${q.question}${(q.options || []).join('')}${q.explanation || ''}`);
@@ -80,9 +89,8 @@ for (const q of Q.questions) {
   if (best > 0) { fbHit++; row[1]++; } else fbNone++;
 }
 
-const tHit = Q.questions.filter((q) => byTopic.has(norm(q.topic))).length;
 console.log(`知識點 ${notes.length} 則｜topic 索引 ${byTopic.size} 個｜chapter 索引 ${byChap.size} 個`);
-console.log(`題目 ${Q.questions.length} 題：topic 精準掛載 ${tHit} 題、chapter 且關鍵字有重疊 ${fbHit} 題、不掛任何知識點 ${fbNone} 題`);
+console.log(`題目 ${Q.questions.length} 題（照前端順序）：world-pool 對應表 ${wpHit} 題、題目 note ${noteHit} 題、topic 精準掛載 ${tHit} 題、chapter 且關鍵字有重疊 ${fbHit} 題、不掛任何知識點 ${fbNone} 題`);
 console.log('各來源實際掛得到知識點的比例：');
 for (const [src, [t, h]] of [...bySrc].sort((a, b) => b[1][0] - a[1][0])) {
   console.log(`  ${src.padEnd(6)} ${h}/${t} = ${(h / t * 100).toFixed(0)}%`);

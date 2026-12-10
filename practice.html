@@ -8,9 +8,6 @@
 <link rel="canonical" href="https://jerry08100.github.io/ai-learning/practice.html">
 <meta name="theme-color" content="#0e1022">
 <!-- PWA -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" media="print" onload="this.media='all'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="32x32">
@@ -40,13 +37,15 @@
      美術方向＝world.css 同一套「HD-2D 光影」：深墨藍半透明面板＋金色細雙框、方角、像素字只給系統介面，內容用一般字體。
      版面：頁首面板（回地圖＋標題＋分頁）→ 內容寬版（max 2200）→ 頁尾一條；
      作答畫面「題目＋選項 │ 解析」左右並排、撐滿可用高度，各欄超出時在欄內捲，整頁不捲。 */
+  /* 介面像素字：跟關卡頁同一套內嵌俐方體 11 號子集（OFL，授權 assets/Cubic11_OFL.txt），離線可用 */
+  @font-face { font-family:"Cubic11Fill"; src:url("assets/cubic11-fill.woff2") format("woff2"); font-display:swap; }
   :root {
     color-scheme:dark;
     --k:#0e1022; --nv:#141a33; --sl:#272c48; --dgr:#4c5272; --field:#0b0e20;
     --w:#f3ead4; --muted:#bdb6a2; --gold:#c9a85c; --gold-d:rgba(201,168,92,.35); --y:#e8c877; --c:#8fe3da;
     --g:#5fbf72; --dg:#1f5a4e; --r:#c8564b; --bad:#ff8a7a; --bad-bg:#4a2030; --on-gold:#1d1526;
     --f-body:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
-    --f-pixel:"DotGothic16",var(--f-body);
+    --f-pixel:"Cubic11Fill",var(--f-body);
     --gut:clamp(10px, 2vw, 32px);
     --gap:clamp(12px, 1.4vw, 20px);
     --pad:clamp(14px, 1.6vw, 24px);
@@ -295,7 +294,7 @@
   .study-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; margin-top:10px; }
 
   .guide { font-size:calc(17px * var(--s)); color:var(--muted); background:var(--field); border-left:4px solid var(--dgr); padding:8px 12px; margin:10px 0; }
-  .guide a { white-space:nowrap; }
+  .guide a { white-space:nowrap; display:inline-flex; align-items:center; min-height:44px; } /* 觸控目標 ≥44px（桌機觸控螢幕也一樣） */
 
   /* 知識延伸：題卡下方的摺疊區塊 + 知識庫分頁 */
   .kext { margin-top:10px; border:2px solid var(--dgr); background:var(--nv); }
@@ -431,7 +430,6 @@
     .tabs { order:3; flex-basis:100%; margin:0; padding:0; gap:2px; overflow-x:auto; }
     .tabs:not(.end) { -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent); }
     .tabs button { flex:none; padding:0 14px; font-size:16px; }
-    .guide a { display:inline-flex; align-items:center; min-height:44px; }
     .pk, .pk.wide { flex-direction:column; align-items:stretch; gap:6px; }
     .pk.wide .pick-lb { padding-top:0; }
     .pk select { width:100%; max-width:none; }
@@ -469,7 +467,7 @@
     <p id="banner">題目為 iPAS 官方公告試題與學習指引（答案皆官方）；歷屆題解析為本站自寫、學習指引題為官方解析，僅供參考。</p>
     <p>本站修改自 yazelin/ipas-ai-quiz（MIT）・<a href="https://github.com/zero2005x/ipasAI" target="_blank" rel="noopener">ipasAI 題</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA</a></p>
   </footer>
-  <script type="module" src="app.js?v=137"></script>
+  <script type="module" src="app.js?v=138"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

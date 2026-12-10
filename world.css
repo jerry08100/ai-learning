@@ -5,7 +5,7 @@
   --nv:#141a33; --b:#3b5dc9; --lb:#6fb3e8; --c:#8fe3da; --w:#f3ead4; --gr:#9aa3b8; --dgr:#4c5272; --sl:#272c48;
   --panel:rgba(20,23,46,.9); --bad-bg:#4a2030; --muted:#bdb6a2; --gold:#c9a85c; --gold-d:rgba(201,168,92,.35);
   --f-body:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
-  --f-pixel:"DotGothic16",var(--f-body);
+  --f-pixel:"Cubic11Fill",var(--f-body);
   --gut:clamp(10px,2vw,32px);
 }
 * { box-sizing:border-box; }
@@ -574,7 +574,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 /* ---- 2026-11-19 下一輪（關卡組）---- */
 /* 像素字補字：DotGothic16 缺 73 個繁中字（產、碳、卡、內、閱、說…），原本換成系統字；用俐方體 11 號（OFL）子集補上 */
 @font-face { font-family:"Cubic11Fill"; src:url("assets/cubic11-fill.woff2") format("woff2"); font-display:swap; }
-:root { --f-pixel:"DotGothic16","Cubic11Fill",var(--f-body); }
+:root { --f-pixel:"Cubic11Fill",var(--f-body); }
 /* 側欄大綱的跳卡按鈕屬系統介面，用像素字 */
 .olist button, .olist span.it { font-family:var(--f-pixel); }
 /* 中文不從詞中間斷：lessonkit 的 tx() 在詞邊界插 <wbr>，這裡只准在詞邊界、標點、空白換行；真的太長才任意斷（不溢出）；避免單字孤行 */
@@ -615,7 +615,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 /* ---- v117（關卡組）---- */
 /* 關卡頁像素字改以俐方體為主：DotGothic16 缺「碳產查內卡」等字，補上的俐方體筆畫不同，同一行混兩種字（驗收 v116）。
    assets/cubic11-fill.woff2 擴成全部知識點標題、區域／層名、world.js／lessonkit.js／ai／earth.html 字串＋ASCII 的子集（1029 字），頂列、卡型標籤、按鈕都同一字型 */
-.app:not(.map-mode) { --f-pixel:"Cubic11Fill","DotGothic16",var(--f-body); }
+.app:not(.map-mode) { --f-pixel:"Cubic11Fill",var(--f-body); }
 /* 小檢查解析：world.js 在詞邊界插 <wbr>，只在詞邊界、標點換行（題目、選項照一般規則） */
 .fb { word-break:keep-all; overflow-wrap:anywhere; }
 /* 流程卡排法由 fitCard 依可用空間選欄數（--cols），每列步數平均 */
@@ -637,7 +637,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
    字級一律沿用上面各段的設定，只換外觀（使用者：字不准比現在小）。俐方體子集 assets/cubic11-fill.woff2（OFL，授權 assets/Cubic11_OFL.txt）收全站介面與課程字串 2665 字 */
 :root { --bg0:#090b16; --bg1:#0d1020; --bg2:#1b2140; --edge:#05060c; --line:#6f80b4; --line-hi:#a9b9ea; --line-dim:#38446f; --inner:#1a2140;
   --gold2:#d8b46a; --gold-hi:#f3d48e; --paper:#f1ead8; --muted2:#a9b3cf; --teal-d:#2b8f88; --ok2:#86dba0; --bad2:#ff9584;
-  --f-px:"Cubic11Fill","DotGothic16",var(--f-body0); --f-body0:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --f-px:"Cubic11Fill",var(--f-body0); --f-body0:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
   --f-pixel:var(--f-px); --w:var(--paper); }
 .app { background:radial-gradient(120% 90% at 50% 0%, var(--bg2) 0%, var(--bg1) 60%, var(--bg0) 100%); font-synthesis:none; }
 .app:not(.map-mode) { --f-pixel:var(--f-px); }
@@ -884,3 +884,51 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:rgba(111,128,
   .lk-terms.lk-cpt[style*="--cols"], .lk-terms.lk-cpt2[style*="--cols"] { grid-auto-rows:auto; }
   .lk-terms.lk-cpt2 .lk-term .d { display:none; } .lk-terms.lk-cpt2 .lk-term.on .d { display:block; } .lk-terms.lk-cpt2 .lk-term.on .lk-hint { display:none; }
 }
+
+/* ---- finG 字型統一（2026-12-10）：像素字全站只用內嵌俐方體 11 號子集（已拿掉 Google Fonts DotGothic16，離線可用）；地圖頁首副標屬介面標籤，也用像素字 ---- */
+header .sub span { font-family:var(--f-px); }
+
+/* ---- finH 褪色複習：熟練但到期的知識點顏色變淡＋「褪色了」提示 ---- */
+.seg i.on.fd { background:var(--dg); box-shadow:inset 0 0 0 1px var(--g); }
+.nums .fd { color:var(--lb); }
+.s-fade .ic { background:var(--dg); color:var(--lg); opacity:.75; } .s-fade > span:nth-child(2) { opacity:.72; }
+.hint.fd { color:var(--k); background:var(--lb); box-shadow:inset 0 0 0 1px var(--lb); } /* finH3：不沿用一般提示的紅框（紅＝答錯） */
+
+/* ---- finH 收藏冊：每區一頁的知識點卡；卡名用一般字，分頁鈕與標籤用像素字 ---- */
+.bk { display:flex; flex-direction:column; gap:10px; min-height:0; flex-shrink:0; } /* finH3：不被卡片壓扁，否則最後一列會吃掉卡片下方留白 */
+.bk-tabs { display:flex; flex-wrap:wrap; gap:6px; }
+.bk-tabs button { font:14px var(--f-px); min-height:44px; padding:2px 10px; background:var(--sl); color:var(--muted); border:1px solid var(--dgr); cursor:pointer; }
+@media (min-width:900px) { .bk-tabs button { min-height:36px; } } /* 桌機用滑鼠，分頁鈕不用 44px 觸控高度，省下空間給卡片 */
+.bk-tabs button[aria-current] { background:var(--y); color:var(--k); border-color:var(--y); }
+.bk-tabs button:focus-visible, .bk-c:focus-visible { outline:3px solid var(--c); outline-offset:2px; }
+.bk-h { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.bk-h img { width:44px; height:44px; object-fit:cover; object-position:top; image-rendering:pixelated; border:2px solid var(--gold); background:var(--nv); }
+.bk-h h2 { margin:0; font-size:22px; font-weight:400; color:var(--y); font-family:var(--f-px); }
+.bk-n { font:16px var(--f-px); color:var(--w); } .bk-n b { color:var(--g); font-weight:400; } .bk-all { font:14px var(--f-px); color:var(--muted); margin-left:auto; }
+.bk-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(190px, 40vw), 1fr)); gap:6px; }
+.pbtn.sec small { color:var(--muted); }
+.bk-c { display:grid; grid-template-columns:36px 1fr; grid-template-rows:auto auto; column-gap:8px; align-items:center; text-align:left; min-height:46px; padding:4px 8px;
+  background:var(--nv); border:1px solid var(--gold-d); color:var(--w); font-family:var(--f-body0, var(--f-body)); }
+.bk-c img { grid-row:span 2; width:36px; height:36px; object-fit:contain; image-rendering:pixelated; }
+.bk-c b { font-weight:400; font-size:15px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bk-c i { font:12px var(--f-px); font-style:normal; color:var(--g); }
+button.bk-c { cursor:pointer; } button.bk-c:hover { border-color:var(--y); }
+.bk-c.s-ok { border-color:var(--g); }
+.bk-c.s-fade { border-color:var(--lb); } .bk-c.s-fade img { filter:saturate(.25) brightness(.85); opacity:.7; } .bk-c.s-fade i { color:var(--lb); }
+.bk-c.s-rv { border-color:var(--gold); } .bk-c.s-rv i { color:var(--y); }
+.bk-c.s-new { border-style:dashed; border-color:var(--dgr); color:var(--muted); }
+.bk-c.s-new img { filter:brightness(0); opacity:.55; } .bk-c.s-new b { letter-spacing:.2em; } .bk-c.s-new i { color:var(--muted); }
+
+/* ---- finH 試煉通過特效：像素彩帶＋光芒＋徽章（約 1.8 秒，點一下跳過）；reduced-motion 只有靜態徽章 ---- */
+.cele { position:fixed; inset:0; z-index:50; display:grid; place-items:center; overflow:hidden; cursor:pointer; background:rgba(8,10,24,.35); }
+.cele-b { position:relative; font:clamp(28px, 5vw, 56px) var(--f-px); color:var(--k); background:var(--y); padding:.3em 1em .25em; border:4px solid var(--k);
+  box-shadow:0 0 0 4px var(--y), 0 0 0 8px var(--k), 0 12px 0 8px rgba(8,10,24,.5); animation:cele-pop .45s steps(5) both; letter-spacing:.08em; white-space:nowrap; }
+.cele-b span { color:var(--r); margin:0 .3em; }
+.cele-ray { position:absolute; left:50%; top:50%; width:150vmax; height:150vmax; margin:-75vmax 0 0 -75vmax;
+  background:repeating-conic-gradient(rgba(232,200,119,.28) 0 8deg, transparent 8deg 22deg); animation:cele-spin 1.8s steps(18) both; }
+.cele-p { position:absolute; left:var(--x); top:-20px; width:10px; height:14px; background:var(--c); animation:cele-fall 1.4s steps(14) var(--d) both; }
+.cele-p:nth-child(3n) { width:14px; height:8px; }
+@keyframes cele-pop { 0% { transform:scale(.2); opacity:0; } 60% { transform:scale(1.15); opacity:1; } 100% { transform:none; } }
+@keyframes cele-spin { from { transform:rotate(0) scale(.6); opacity:0; } 20% { opacity:1; } to { transform:rotate(60deg) scale(1); opacity:0; } }
+@keyframes cele-fall { to { transform:translateY(110vh) rotate(var(--r)); } }
+.cele.still .cele-b { animation:none; }

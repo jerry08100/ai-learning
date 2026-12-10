@@ -453,6 +453,31 @@ function hero(x, y, bob) { y -= bob; shadow(x + 1, y + 1, 7, 2);
   rect(x + 8, y - 22, 1, 14, '#d8dce8'); rect(x + 7, y - 9, 3, 1, GOLD); }
 function mark(x, y) { rect(x - 5, y - 20, 11, 21, BLK); rect(x - 4, y - 19, 9, 12, GOLD); rect(x - 4, y - 5, 9, 4, GOLD); rect(x - 2, y - 17, 4, 8, '#fff3b0'); rect(x - 2, y - 4, 4, 2, '#fff3b0'); }
 
+// ---- 勇者換區路線（finH）：沿道路找區域間最少段數的路，每段取跟上面土路同一條曲線；沒有陸路（外海小島）就直線過海。
+// 回傳勇者腳下的點 [x, y, 在海上]，約 1 像素一點；在海上那段由 draw 畫成小船
+// can(id)＝這區能不能路過（例如已開放）：先找只經過能路過的區的路，找不到再不限
+export function route(a, b, can = () => true) {
+  if (!LAYOUT[a] || !LAYOUT[b] || a === b) return [];
+  const bfs = (ok) => { const prev = { [a]: null }, q = [a];
+    while (q.length) { const x = q.shift(); for (const [p, r] of ROADS) { const y = p === x ? r : r === x ? p : null; if (y && !(y in prev) && (y === b || ok(y))) { prev[y] = x; q.push(y); } } }
+    return prev; };
+  let prev = bfs(can); if (!(b in prev)) prev = bfs(() => true);
+  const hops = []; if (b in prev) for (let x = b; x; x = prev[x]) hops.unshift(x); else hops.push(a, b);
+  const out = [];
+  for (let k = 1; k < hops.length; k++) {
+    const fw = ROADS.some(([p, r]) => p === hops[k - 1] && r === hops[k]), [s0, s1] = fw ? [hops[k - 1], hops[k]] : [hops[k], hops[k - 1]];
+    const A = [ax0(s0), ay0(s0)], B = [ax0(s1), ay0(s1)], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
+    const road = fw || ROADS.some(([p, r]) => p === s0 && r === s1), bend = road ? (hash(A[0], B[1]) - 0.5) * 0.5 : 0;
+    const cx = (A[0] + B[0]) / 2 - dy * bend, cy = (A[1] + B[1]) / 2 + dx * bend, seg = [];
+    for (let t = 0; t <= 1; t += 1 / len) { const u = 1 - t, x = u * u * A[0] + 2 * u * t * cx + t * t * B[0], y = u * u * A[1] + 2 * u * t * cy + t * t * B[1], i = cellAt(x | 0, y | 0);
+      const sea = i < 0 || REG[i] < 0 || WAT[i] === 2; for (let n = sea ? 3 : 1; n--;) seg.push([x, y, sea]); } // 海上的點放三份：船慢一點，看得出在坐船
+    out.push(...(fw ? seg : seg.reverse()));
+  }
+  // 中段踩在土路上；只在頭尾約 60 點內漸變到勇者平常站的位置（區域中心 -40,+22），不再整條平移跟土路差一段（finH3）
+  out.forEach((p, j) => { const w = Math.max(0, 1 - j / 60, 1 - (out.length - 1 - j) / 60); p[0] -= 40 * w; p[1] += 22 * w; });
+  return out;
+}
+
 export function makeMap(canvas) {
   // 地圖本體永遠畫在 768×1152 的離屏畫布（src）；顯示用的 canvas 依實際裝置像素重設大小再貼上去：
   // 整數倍直接最近鄰放大；非整數倍先最近鄰放大到上一個整數倍、再平滑縮到螢幕大小（sharp-bilinear），
@@ -497,7 +522,7 @@ export function makeMap(canvas) {
     g.putImageData(img, 0, 0);
   }
   return {
-    draw({ open, marks, hero: heroId, frame }) {
+    draw({ open, marks, hero: heroId, frame, walk }) { // walk＝換區走路中的位置 { x, y, sea, step }
       const k = JSON.stringify(open); if (k !== key) { key = k; buildBase(open); }
       g = ctx; ctx.drawImage(base, 0, 0);
       for (let n = 0; n < CLIFF.length; n++) { const i = CLIFF[n]; if (((n * 7 + frame) % 11) < 2) rect((i % AW) * 2, ((i / AW) | 0) * 2, 4, 2, 'rgba(232,248,242,.75)'); }
@@ -505,7 +530,8 @@ export function makeMap(canvas) {
       for (const id of IDS) if (open[id]) SET[id].anim.forEach((a) => a(frame));
       const bob = frame % 2;
       for (const id of marks) if (LAYOUT[id]) mark(ax0(id) + 26, TOPY[id] - 4 - bob);
-      const hid = LAYOUT[heroId] ? heroId : 'climate'; hero(ax0(hid) - 40, ay0(hid) + 22, bob);
+      if (walk) { const X = Math.round(walk.x), Y = Math.round(walk.y); if (walk.sea) { boat(X + 2, Y + 2, walk.step); hero(X - 4, Y - 2, 0); } else hero(X, Y, walk.step % 2 * 2); }
+      else { const hid = LAYOUT[heroId] ? heroId : 'climate'; hero(ax0(hid) - 40, ay0(hid) + 22, bob); }
       present();
     },
     regionAt(clientX, clientY) { const b = canvas.getBoundingClientRect(); const i = cellAt(Math.floor((clientX - b.left) / b.width * W), Math.floor((clientY - b.top) / b.height * H)); return i < 0 || OWN[i] < 0 ? null : IDS[OWN[i]]; },
