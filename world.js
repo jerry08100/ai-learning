@@ -11,8 +11,8 @@ import { markExp, knowIndex, notesFor } from './kmatch.js';
 
 const CC = ['earth', 'history'].includes(document.body.dataset.country) ? document.body.dataset.country : 'ai';
 const CFG = {
-  ai: { key: 'ipas-world', start: 'plain', map: './world-map.js', name: '知識大陸', port: { id: 'arena', name: '演武島', domain: 'iPAS 題庫練習' } },
-  earth: { key: 'earth-world', start: 'climate', map: './earth-map.js', name: '地球永續國', port: { id: 'arena', name: '演武島', domain: 'iPAS 淨零碳題庫練習' } },
+  ai: { key: 'ipas-world', start: 'plain', map: './world-map.js', name: '知識大陸', port: { id: 'arena', name: '演武島', domain: '依 iPAS 歷屆考題建置' } },
+  earth: { key: 'earth-world', start: 'climate', map: './earth-map.js', name: '地球永續國', port: { id: 'arena', name: '演武島', domain: '依 iPAS 官方考題建置' } },
   history: { key: 'history-world', start: 'xianqin', map: './history-map.js', name: '華夏史國', port: null },
 }[CC];
 let makeMap, TW, TH, LAYOUT, route; // 地圖繪製器依國家動態載入
@@ -81,7 +81,7 @@ const rvN = () => rvPending(ST).length + fdList().length; // 複習題數＝答�
 // 「繼續冒險」：先複習答錯的題，再學目前區域的新知識點，再挑戰可挑戰的試煉，最後才換區
 function nextAction() {
   const regs = [W.regions.find((r) => r.id === ST.cur), ...W.regions.filter((r) => r.id !== ST.cur)];
-  if (rvN()) return { kind: 'review', label: `複習 ${rvN()} 題`, why: !fdList().length ? '答錯過的題再答一次' : rvPending(ST).length ? '答錯的題和褪色的知識點' : '有知識點褪色了，答一題喚回記憶' };
+  if (rvN()) return { kind: 'review', label: `複習 ${rvN()} 題`, why: !fdList().length ? '答錯過的題再答一次' : rvPending(ST).length ? '答錯的題和褪色的知識點' : '有些知識點很久沒複習了，答一題重新點亮' };
   for (const r of regs) for (let i = 0; i < 3; i++) if (layerSt(r, i) === 'learn') {
     const n = r.layers[i].notes.find((id) => !ST.notes[id]); if (n) return { kind: 'lesson', r, i, id: n, label: `學習「${KN.get(n).title}」` };
     if (layerReady(r, i)) return { kind: 'trial', r, i, label: `挑戰「${LN(i)}」試煉` };
@@ -126,7 +126,7 @@ function showMap() {
         return `<li><button data-id="${r.id}" class="${r.id === selId ? 'sel' : ''}"><span class="rname ${open ? '' : 'lock'}">${open ? '' : LOCK}${esc(r.name)}</span>
           <span class="rst">${regionStatus(r)}</span>${open ? `<span class="seg">${segs(c, 12)}</span>` : ''}</button></li>`; }).join('')}
         ${PORT ? `<li><button data-id="${PORT.id}" class="${PORT.id === selId ? 'sel' : ''}"><span class="rname">${PORT.name}</span><span class="rst">${PORT.domain}</span></button></li>` : ''}</ul>
-      <p class="foot"><span>${!syncKey() ? '進度只存在這台裝置' : navigator.onLine ? '進度已跨裝置同步' : '離線中，連線後自動同步'}</span><button class="lite" id="reset">重設進度</button></p>
+      <p class="foot"><span>${!syncKey() ? '進度存在這台裝置的瀏覽器' : navigator.onLine ? '進度已跨裝置同步' : '離線中，連線後自動同步'}</span><button class="lite" id="reset">重設進度</button></p>
     </div>
     <div class="mapbox" id="mapbox"><div class="mapview" id="mapview"><div class="mapwrap" id="mapwrap"><canvas id="cv" aria-label="地圖，點區域看進度；可拖曳或滾輪移動"></canvas></div></div></div>`;
   const cv = $('#cv'); MAP = makeMap(cv);
@@ -169,7 +169,7 @@ function showMap() {
   $('#go').onclick = () => { if (na) na.r && na.r.id !== ST.cur ? walkTo(na.r.id, () => run(na)) : run(na); }; // 要換區就先走過去
   if ($('#rv')) $('#rv').onclick = () => run({ kind: 'review' });
   $('#book').onclick = () => book(); setTimeout(preNpc, 1500);
-  $('#reset').onclick = () => { if (confirm(`確定清除${CFG.name}的全部進度？這個動作無法復原（不影響${CC === 'ai' ? '題庫練習的紀錄' : '其他國的進度'}）。`)) { ST.notes = {}; ST.passed = {}; ST.rv = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
+  $('#reset').onclick = () => { if (confirm(`確定要清除${CFG.name}的全部進度嗎？清除後無法復原，${CC === 'ai' ? '演武島的紀錄' : '其他國的進度'}不受影響。`)) { ST.notes = {}; ST.passed = {}; ST.rv = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
   drawMap();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { frame++; drawMap(); }, 450);
   $('#sheet').hidden = false;
@@ -218,7 +218,7 @@ function certHtml(r) {
   const c = r.cert, done = r.layers.every((_, i) => ST.passed[key(r, i)]);
   const li = ([t, slug, dur]) => `<li><a href="${/^https:/.test(slug) ? esc(slug) : `https://academy.claude.com/courses/${esc(slug)}`}" target="_blank" rel="noopener">${esc(t)} ↗</a>${dur ? `<span class="muted">${esc(dur)}</span>` : ''}</li>`;
   return `<div class="layer"><div class="ly-h"><span>${esc(c.name)}</span><span class="t ${done ? 't-pass' : 't-lock'}">${done ? '島上三層都通過了' : esc(c.tag || '免費・英文影片')}</span></div>
-    <div class="lc plain">${c.desc ? esc(c.desc) : `島上的知識點是本站依官方文件自己寫的中文重點；完整課程、測驗與完成徽章在 Claude Academy（免費註冊）。${done ? '三層試煉都過了，可以去官方課程考測驗、領徽章。' : ''}`}
+    <div class="lc plain">${c.desc ? esc(c.desc) : `島上的知識點依官方文件整理成中文重點。想上完整課程、考測驗、拿完成徽章，可以到 Claude Academy（免費註冊）。${done ? '三層試煉都過了，可以去官方課程考測驗、領徽章。' : ''}`}
     ${(c.groups || []).map((g, i) => `<details class="courses"${i ? '' : ' open'}><summary>${esc(g.t)}</summary><ul>${g.c.map(li).join('')}</ul></details>`).join('')}
     <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.all || '全部課程目錄')} ↗</a></div></div>`;
 }
@@ -226,7 +226,10 @@ function certHtml(r) {
 // 只點區域看看不走、ST.cur 不變（finH2）。點畫面或按任一鍵跳過；prefers-reduced-motion 直接瞬移
 const RM = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function walkTo(id, then) {
-  const from = ST.cur, pts = route?.(from, id, (x) => { const r = W.regions.find((y) => y.id === x); return r && regionOpen(r); }) || []; ST.cur = id; save();
+  // 名牌在地圖上的範圍（地圖像素）：路線避開會被名牌蓋住的地方（finJ）
+  const cb = $('#cv')?.getBoundingClientRect(), k = cb?.width ? TW * 16 / cb.width : 0;
+  const avoid = k ? [...document.querySelectorAll('#mapwrap .tag')].map((t) => { const b = t.getBoundingClientRect(); return [(b.left - cb.left) * k, (b.top - cb.top) * k, (b.right - cb.left) * k, (b.bottom - cb.top) * k]; }) : [];
+  const from = ST.cur, pts = route?.(from, id, (x) => { const r = W.regions.find((y) => y.id === x); return r && regionOpen(r); }, avoid) || []; ST.cur = id; save();
   if (RM() || pts.length < 2 || !$('#cv')) return then();
   clearInterval(timer); $('#sheet').classList.remove('on');
   document.querySelectorAll('.here-pin').forEach((p) => p.remove()); document.querySelectorAll('.tag.here').forEach((t) => t.classList.remove('here'));
@@ -265,6 +268,9 @@ function book(rid = bookAt || ST.cur) {
       <div class="bk-h"><img src="assets/stage/npc-${r.id}.webp" alt="" onerror="this.remove()"><h2>${esc(r.name)}</h2><span class="bk-n">收集 <b>${bookCnt([r])}</b></span><span class="bk-all">全冊 ${bookCnt(W.regions)}</span></div>
       <div class="bk-grid">${cards}</div></div>`,
     nav: `<button class="pbtn sec" id="bk-prev">上一區</button><button class="pbtn sec" id="bk-next">下一區</button>` });
+  if (innerWidth >= 900) { // 桌機卡片區不內捲（finJ）：最後一列到外框不到 32px 就把標題改單行；手機照舊整頁捲
+    const c = $('#card'), cs = getComputedStyle(c), last = Math.max(...[...c.querySelectorAll('.bk-c')].map((e) => e.getBoundingClientRect().bottom));
+    if (c.getBoundingClientRect().bottom - parseFloat(cs.paddingBottom) - parseFloat(cs.borderBottomWidth) - last < 32) $('.bk').classList.add('tight'); }
   const go = (j) => book(regs[(j + regs.length) % regs.length].id);
   $('#bk-prev').onclick = () => go(k - 1); $('#bk-next').onclick = () => go(k + 1);
   document.querySelectorAll('.bk-tabs button').forEach((b) => (b.onclick = () => go(+b.dataset.k)));
@@ -299,7 +305,7 @@ async function run(a) {
 // ---- 題目卡（小檢查與試煉共用）：答完一定顯示解析 ----
 function qHtml(q, ghost) { // ghost：把解析先隱形排進去撐版，作答前後版面一樣大（小檢查卡用，才能依空間放大字級）
   const gh = ghost ? `<div class="fb ghost" aria-hidden="true"><div class="res">答錯了，正解是 (A)</div>${q.explanation ? formatExp(q.explanation) : ''}</div>` : '';
-  return `<div class="qwrap"><p class="q">${esc(q.question)}</p>${q.image ? `<img src="${esc(q.image)}" alt="題目附圖">` : ''}
+  return `<div class="qwrap${q.image ? ' qimg' : ''}"><p class="q">${esc(q.question)}</p>${q.image ? `<img src="${esc(q.image)}" alt="題目附圖">` : ''}
     <div class="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">(${'ABCD'[k]}) ${esc(o)}</button>`).join('')}</div><div id="fbx"><div class="fb-ph">${gh}<span class="fb-ph-t">點選答案，再按「確認答案」，解析會顯示在這裡。</span></div></div></div>`;
 }
 // 作答兩步（v127，使用者點錯選項被直接判錯）：點選項＝選取（可改選），按「確認答案」（下方按鈕列的 #next）才判對錯。
@@ -368,12 +374,27 @@ document.addEventListener('click', (e) => { const t = e.target.closest?.('.tm');
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 addEventListener('scroll', hideTip, true);
 // 關卡卡片內容依卡片可用高度放大（電腦版卡片固定一屏高；手機照常捲動不放大）。作答後會長內容的卡型留一點空間
-const GROW = new Set(['guess', 'sort', 'timeline', 'calc', 'toggles', 'quest', 'spot', 'predict', 'order', 'tune']), CPT = ['lk-cpt', 'lk-cpt2', 'lk-cpt3', 'lk-cpt4'];
+const GROW = new Set(['sort', 'timeline', 'toggles', 'quest', 'spot', 'predict', 'order', 'tune']), CPT = ['lk-cpt', 'lk-cpt2', 'lk-cpt3', 'lk-cpt4', 'lk-cpt5', 'lk-cpt6', 'lk-cpt7'];
+document.addEventListener('click', (e) => e.target.closest?.('.lk-cpt6 .qwrap .q')?.classList.toggle('open')); // 作答後收成一行的題目點一下展開（finJ）
 // 卡內放不下要能捲時，底部出現漸層與「往下還有」提示（使用者看得出能捲）
 function cue() { const c = $('#card'); if (!c) return; c.classList.toggle('more', matchMedia('(min-width:900px)').matches && c.scrollHeight > c.clientHeight + 4 && c.scrollTop + c.clientHeight < c.scrollHeight - 4); }
 // 流程步驟換行後，每列最後一步不畫往右的箭頭（箭頭會指到框外）
 const flowArrows = (only) => (only ? [only] : document.querySelectorAll('.lk-flow')).forEach((ol) => { const li = [...ol.children]; li.forEach((x, i) => x.classList.toggle('eol', i === li.length - 1 || li[i + 1].offsetTop !== x.offsetTop)); });
-function fitCard(shrinkOnly) { const cd = $('#card'); if (cd) { cd.style.flex = ''; cd.classList.remove('fill'); } fitCard0(shrinkOnly);
+// 題目、選項最後一行只剩 1～3 個字（例「…連成／一片」）：字級往下試到 85%（不低於 18px），取孤字最少的最大字級；沒改善就用原字級（finJ）
+const tail = (e) => { // 最後一行幾個字；只有一行回 99
+  const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT), T = []; while (w.nextNode()) T.push(w.currentNode);
+  const g = document.createRange(); let y = null, n = 0;
+  for (let i = T.length - 1; i >= 0; i--) for (let k = T[i].data.length - 1; k >= 0; k--) { if (!T[i].data[k].trim()) continue;
+    g.setStart(T[i], k); g.setEnd(T[i], k + 1); const b = g.getBoundingClientRect(); if (!b.height) continue;
+    if (y === null) y = b; else if (b.bottom < y.top + y.height * 0.4) return n; if (++n > 3) return 99; }
+  return 99; };
+const orphans = (box) => [...box.querySelectorAll('.lk-q, .lk-opts button, .qwrap .q, .qwrap .opt')].filter((e) => tail(e) <= 3).length;
+function noOrphan(card, box) { const f0 = parseFloat(box.style.fontSize); if (!(f0 > 18) || !matchMedia('(min-width:900px)').matches) return;
+  let n = orphans(box), best = f0; const over = card.scrollHeight - card.clientHeight;
+  for (let f = f0 - 1; n && f >= Math.max(18, f0 * 0.85); f--) { box.style.fontSize = f + 'px'; const m = orphans(box); if (m < n && card.scrollHeight - card.clientHeight <= Math.max(0, over)) { n = m; best = f; } }
+  box.style.fontSize = best + 'px'; }
+function fitCard(shrinkOnly) { const cd = $('#card'); if (cd) { cd.style.flex = ''; cd.classList.remove('fill'); } const bx = cd?.querySelector('.lk-fit'), f0 = bx?.style.fontSize; fitCard0(shrinkOnly);
+  if (bx && (!shrinkOnly || bx.style.fontSize !== f0)) noOrphan(cd, bx);
   // 記憶點、開關卡內容少：字級到頂後讓內容撐滿卡片（CSS .fill），其他卡內容矮就收高面板
   if (cd && matchMedia('(min-width:900px)').matches && cd.querySelector('.lk-fit > .lk-memo, #lkb > .lk-tog')) cd.classList.add('fill'); else collapseCard();
   flowArrows(); cue(); fitObs?.takeRecords(); } // 量版面時自己切換的 class 不算內容變動，丟掉免得又觸發重算
@@ -393,7 +414,7 @@ function fitCard0(shrinkOnly) { // shrinkOnly：作答後內容變長時只往�
   if (!matchMedia('(min-width:900px)').matches) return;
   if (box.querySelector('.lk-stage')) return; // 對話卡：場景撐滿卡片（CSS），對話框字級由 CSS 定，不跟著放大
   const card = $('#card'), cs = getComputedStyle(card), head = card.firstElementChild;
-  const avail = (card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - head.offsetHeight - 16) * (box.dataset.grow && !box.querySelector('.lk-terms') && !shrinkOnly && !box.classList.contains('solved') ? (box.dataset.grow === 'calc' ? 0.96 : 0.82) : 0.97);
+  const avail = (card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - head.offsetHeight - 16) * (box.dataset.grow && !box.querySelector('.lk-terms') && !shrinkOnly && !box.classList.contains('solved') ? 0.82 : 0.97);
   // 流程卡：先依當下版面重算列尾箭頭再量（列尾箭頭會伸出框外，用上一次版面留下的 eol 判會誤判溢出，字卡在小號、拉大視窗與直接進卡結果不同；v117）；步驟內文字不准溢出步驟框
   const ol = box.querySelector('.lk-flow'), olt = ol ? ol.querySelectorAll('b, em') : [];
   // 步驟框至少 7 個字寬（18px 時不限），免得排成一列窄柱、每行只有四五個字
@@ -435,18 +456,25 @@ function fitCard0(shrinkOnly) { // shrinkOnly：作答後內容變長時只往�
       if (!best || fit > best[2] || (fit === best[2] && (f > best[1] || (f === best[1] && hgt > best[3])))) best = [c, f, fit, hgt]; }
     G.style.setProperty(gp, best[0]); box.style.fontSize = best[1] + 'px'; if (ol) flowArrows(ol); };
   // 流程卡收緊（.tight）不沿用上一次的結論：每次先不收緊找字級，18px 仍放不下才收緊再找一次（驗收第 3 輪：進卡瞬間誤收緊後不再重判）
-  const hi0 = hi, ghost = box.querySelector('.fb-ph .ghost'); box.classList.remove('tight'); if (ghost && !shrinkOnly) ghost.hidden = false;
+  const hi0 = hi, ghost = box.querySelector('.fb-ph .ghost, .lk-ph .ghost'); box.classList.remove('tight'); if (ghost && !shrinkOnly) ghost.hidden = false;
   if (!shrinkOnly) for (const c of CPT) if (box.classList.contains(c)) box.classList.remove(c);
   searchCols();
   if (!ok() && !fitsCard() && ol) { box.classList.add('tight'); lo = 18; hi = hi0; searchCols(); }
-  // 18px 仍要卡內捲（1366×657 這類矮螢幕）：依序收緊版面再找字級（.lk-cpt 收間距、小算盤重排欄位；.lk-cpt2 小算盤算式收合成點開看、小檢查解析改佔右欄全高；.lk-cpt3 小檢查選項排兩欄；.lk-cpt4 再加寬解析欄）。放得下的尺寸不會進來
+  // 18px 仍要卡內捲（1366×657 這類矮螢幕）：依序收緊版面再找字級（.lk-cpt 收間距；.lk-cpt2 小檢查解析改佔右欄全高；.lk-cpt3 小檢查選項排兩欄；.lk-cpt4 再加寬解析欄）。放得下的尺寸不會進來
   // 小檢查：右欄先用隱形解析撐高（作答前後不跳版），題目長到 18px 也放不下時拿掉它，進卡不用捲（驗收第 3 輪 e-cl-ghg-co2e）
   // 依序試，第一個不用捲的就停；都要捲就取捲最少的
   if (ol || ok() || fitsCard()) return;
+  const guess = ghost?.closest('.lk-ph'); // 先猜猜看：解析放不下時不佔位，字用 18px（作答後也是 18px，不跳）
   const g0 = ghost && !ghost.hidden, over = () => card.scrollHeight - card.clientHeight;
-  const set = ([cs, g]) => { for (const c of CPT) if (box.classList.contains(c) !== cs.includes(c)) box.classList.toggle(c); if (ghost) ghost.hidden = !g; lo = 18; hi = hi0; search(); return ok() || fitsCard() ? -1 : over(); };
-  const lv = box.querySelector('.qwrap') ? 4 : box.querySelector('.lk-step') ? 2 : 1, S = [];
+  const qe = box.querySelector('.qwrap .q');
+  const set = ([cs, g, f = 18]) => { for (const c of CPT) if (box.classList.contains(c) !== cs.includes(c)) box.classList.toggle(c); if (ghost) ghost.hidden = !g;
+    if (qe) qe.title = cs.includes('lk-cpt6') ? '點一下看完整題目' : ''; box.querySelectorAll('.qwrap .opt').forEach((o) => (o.title = cs.includes('lk-cpt6') ? o.textContent : '')); lo = f; hi = cs.includes('lk-cpt5') ? Math.min(hi0, 20) : !g && guess ? 18 : hi0; search(); /* 長題排法字不放大：作答前後字級差不多，不跳 */ return ok() || (over() <= 0 && fitsCard()) ? -1 : over(); }; // 1px 也算捲（finJ：差 1px 時改試下一種排法）
+  const lv = box.querySelector('.qwrap') ? 4 : box.querySelector('.lk-pre-terms') ? 3 : box.querySelector('.lk-bins') ? 2 : 1, S = [];
   for (const g of g0 ? [true, false] : [false]) for (let L = 0; L <= lv; L++) S.push([CPT.slice(0, L), g]);
+  // 小檢查長題（finJ，1366×657 最多捲 276px）：再試 .lk-cpt5（題目全寬、選項兩欄、解析放下面、作答前不放佔位框），字級下限照舊 18px；
+  // 作答後還放不下才 .lk-cpt6（選的和正解佔整列、其他收成一行兩兩並排並附 title、題目收成一行點了展開、解析分兩欄；有附圖時選項移到圖下）
+  // 還不行再加 .lk-cpt7（行高、間距、附圖再收，作答後選的和正解收兩行）
+  if (lv === 4) { const C5 = ['lk-cpt', 'lk-cpt5'], C6 = [...C5, 'lk-cpt6'], post = box.querySelector('#fbx > .fb'); S.push([C5, false]); if (post) S.push([C6, false]); S.push([[...(post ? C6 : C5), 'lk-cpt7'], false]); }
   let best = null; for (const s of S) { const o = set(s); if (o < 0) return; if (!best || o < best[1]) best = [s, o]; }
   set(best[0]);
 }
@@ -492,7 +520,7 @@ function lesson(r, i, id, plain = false) {
       cards.push({ kind: KIND[b.type], blk: b });
     }
     if ((n.terms || []).length) cards.push({ kind: '名詞卡', fn: (el) => termsCard(n.terms, el) });
-    if ((n.pitfalls || []).length) cards.push({ kind: '陷阱卡', pit: true, fn: (el) => trapsCard(n.pitfalls, el) });
+    if ((n.pitfalls || []).length) cards.push({ kind: '容易搞混', pit: true, fn: (el) => trapsCard(n.pitfalls, el) });
     cards.push({ kind: '記憶點', html: `<div class="lk-memo">${tx(LK.memo)}</div>${(n.refs || []).length ? `<div class="refs">出處：${n.refs.map((x) => x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${refT(x.t)}</a>` : refT(x.t)).join('、')}</div>` : ''}` });
   } else {
   page({ title: n.title, main:'<span class="kind">閱讀</span><div id="meas"></div>', nav:'<button class="pbtn">下一張</button>' });
@@ -534,12 +562,12 @@ function lesson(r, i, id, plain = false) {
       const can = !x.chk || answered.has(j) || j <= at, cls = j === at ? 'cur' : j > at ? 'dim' : '';
       return `<li>${can && j !== at ? `<button data-j="${j}" class="${cls}">${esc(x.kind)}</button>` : `<span class="it ${cls}">${esc(x.kind)}</span>`}</li>`; }).join('')}</ul></section>`;
     page({ title: n.title, dots: cards.map((_, j) => `<i class="${j === at ? 'on' : j < at ? 'done' : ''}"></i>`).join(''),
-      main: `<div style="display:flex;align-items:flex-start;gap:10px"><span class="kind ${c.pit ? 'pit' : ''} ${c.chk ? 'chk' : ''}">${esc(c.kind)}</span>${at === 0 ? modeBtn : ''}</div>${c.q ? `<div id="lkb" class="lk-fit">${qHtml(c.q, true)}</div>` : c.blk || c.fn ? `<div id="lkb" class="lk-fit"${c.blk && GROW.has(c.blk.type) || c.fn ? ` data-grow="${c.blk?.type === 'calc' ? 'calc' : 1}"` : ''}></div>` : LK ? `<div class="lk-fit">${c.html}</div>` : c.html}${at === refAt ? refs : ''}`,
+      main: `<div style="display:flex;align-items:flex-start;gap:10px"><span class="kind ${c.pit ? 'pit' : ''} ${c.chk ? 'chk' : ''}">${esc(c.kind)}</span>${at === 0 ? modeBtn : ''}</div>${c.q ? `<div id="lkb" class="lk-fit">${qHtml(c.q, true)}</div>` : c.blk || c.fn ? `<div id="lkb" class="lk-fit"${c.blk && GROW.has(c.blk.type) || c.fn ? ' data-grow="1"' : ''}></div>` : LK ? `<div class="lk-fit">${c.html}</div>` : c.html}${at === refAt ? refs : ''}`,
       nav: `<button class="pbtn sec" id="prev" ${at === 0 ? 'disabled' : ''}>上一張</button>
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
-    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=139').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
+    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=140').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
     if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
     fitCardSettled();
@@ -653,7 +681,7 @@ const get1 = (u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return
 const getJSON = (u) => get1(u).catch(() => wait(800).then(() => get1(u))).catch(() => wait(2000).then(() => get1(u)));
 // 互動關卡資料（1MB 上下）背景載入；點進知識點時先等它，免得還沒到就被當成「沒有關卡」退回閱讀模式（驗收第 3 輪疑義）
 let poolReady = null, lsReady = null, lsDone = false;
-const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.entries(o)); }, () => toast('互動關卡載入失敗，先用全文閱讀')).then(() => { lsDone = true; }));
+const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.entries(o)); }, () => toast('互動版沒有載入成功，先看全文版')).then(() => { lsDone = true; }));
 (async () => {
   try {
     const synced = Promise.race([pull(), new Promise((ok) => setTimeout(ok, 5000))]); // 雲端冷啟動慢：最多等 5 秒，逾時先用本機進度
@@ -680,5 +708,5 @@ const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.en
       if (nn) { nn.forEach((n) => POOL.set(n.id, [])); nq.forEach((x) => POOL.get(x.note)?.push(x)); }
     }).then(afterPool);
     showMap();
-  } catch (e) { $('#view').innerHTML = `<p class="center" style="margin-top:40px">載入失敗：${esc(e.message)}，請重新整理。</p>`; }
+  } catch (e) { console.error(e); $('#view').innerHTML = '<p class="center" style="margin-top:40px">載入失敗，請檢查網路後重新整理。</p>'; }
 })();

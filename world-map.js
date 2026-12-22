@@ -440,6 +440,9 @@ for (const [a, b] of ROADS) { const A = [ax0(a), ay0(a)], B = [ax0(b), ay0(b)], 
   for (let t = 0; t <= 1; t += 1 / len) { const u = 1 - t, x = u * u * A[0] + 2 * u * t * cx + t * t * B[0], y = u * u * A[1] + 2 * u * t * cy + t * t * B[1]; const i = cellAt(x | 0, y | 0);
     if (i < 0 || REG[i] < 0 || WAT[i] === 2) continue; ROADPTS.push([x, y, WAT[i] === 1]); } }
 for (const [x, y] of ROADPTS) occ(x - 4, y - 4, x + 4, y + 4);
+// 勇者找路用的 4×4 像素格：RD＝土路、BLD＝聚落建物（buildStatic 畫剪影時填）
+const GW = W >> 2, GH = H >> 2, RD = new Uint8Array(GW * GH), BLD = new Uint8Array(GW * GH);
+for (const [x, y] of ROADPTS) RD[(y >> 2) * GW + (x >> 2)] = 1;
 
 // ---- 樹與小物：在格點上撒，依區域決定種類與密度 ----
 const DECOR = [];
@@ -516,7 +519,7 @@ function buildStatic() {
   const mk = document.createElement('canvas'); mk.width = W; mk.height = H; g = mk.getContext('2d', { willReadFrequently: true });
   IDS.forEach((id, r) => { g.clearRect(0, 0, W, H); SET[id].st.forEach((o) => o.d()); SET[id].anim.forEach((a) => a(0));
     const X0 = Math.max(0, ax0(id) - 160), Y0 = Math.max(0, ay0(id) - 130), w = Math.min(W, ax0(id) + 160) - X0, h = Math.min(H, ay0(id) + 100) - Y0, d = g.getImageData(X0, Y0, w, h).data;
-    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 90 || d[((y + 1) * w + x + 1) * 4 + 3] > 90) { const i = cellAt(X0 + x, Y0 + y); if (i >= 0) OWN[i] = r; } });
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 90 || d[((y + 1) * w + x + 1) * 4 + 3] > 90) { const i = cellAt(X0 + x, Y0 + y); if (i >= 0) { OWN[i] = r; BLD[((Y0 + y) >> 2) * GW + ((X0 + x) >> 2)] = 1; } } });
   // 迷霧雜訊：一次算好
   FOGN = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i % AW, y = (i / AW) | 0; FOGN[i] = fbm(x / 1.6 + 300, y / 1.6); }
   LMK = lmMask();
@@ -530,29 +533,28 @@ function hero(x, y, bob) { y -= bob; shadow(x + 1, y + 1, 7, 2);
   rect(x + 8, y - 22, 1, 14, '#d8dce8'); rect(x + 7, y - 9, 3, 1, GOLD); }
 function mark(x, y) { rect(x - 5, y - 20, 11, 21, BLK); rect(x - 4, y - 19, 9, 12, GOLD); rect(x - 4, y - 5, 9, 4, GOLD); rect(x - 2, y - 17, 4, 8, '#fff3b0'); rect(x - 2, y - 4, 4, 2, '#fff3b0'); }
 
-// ---- 勇者換區路線（finH）：沿道路找區域間最少段數的路，每段取跟上面土路同一條曲線；沒有陸路（外海小島）就直線過海。
+// ---- 勇者換區路線（finJ）：在 4×4 像素格上找最便宜的路（Dial 演算法）：土路 1、草地 8、海 9（畫成坐船）、河湖 20（盡量走橋）、
+// 建物腳下和名牌會蓋到勇者的地方 +60、沒開放的區 +6。起訖都是勇者平常站的位置（區域中心 -40,+22），
+// 不再從區中心出發穿過城塞屋頂、也不會一路被名牌蓋住（finH3 待人工）。avoid＝名牌在地圖上的範圍 [x0,y0,x1,y1]（像素，world.js 依螢幕量）。
 // 回傳勇者腳下的點 [x, y, 在海上]，約 1 像素一點；在海上那段由 draw 畫成小船
-// can(id)＝這區能不能路過（例如已開放）：先找只經過能路過的區的路，找不到再不限
-export function route(a, b, can = () => true) {
+export function route(a, b, can = () => true, avoid = []) {
   if (!LAYOUT[a] || !LAYOUT[b] || a === b) return [];
-  const bfs = (ok) => { const prev = { [a]: null }, q = [a];
-    while (q.length) { const x = q.shift(); for (const [p, r] of ROADS) { const y = p === x ? r : r === x ? p : null; if (y && !(y in prev) && (y === b || ok(y))) { prev[y] = x; q.push(y); } } }
-    return prev; };
-  let prev = bfs(can); if (!(b in prev)) prev = bfs(() => true);
-  const hops = []; if (b in prev) for (let x = b; x; x = prev[x]) hops.unshift(x); else hops.push(a, b);
+  const n = GW * GH, C = new Uint8Array(n), p0 = [ax0(a) - 40, ay0(a) + 22], p1 = [ax0(b) - 40, ay0(b) + 22];
+  for (let j = 0; j < n; j++) { const x = (j % GW) * 4 + 2, y = ((j / GW) | 0) * 4 + 2, i = cellAt(x, y), r = REG[i], sea = r < 0 || WAT[i] === 2;
+    C[j] = (RD[j] ? 1 : sea ? 9 : WAT[i] ? 20 : 8) + (BLD[j] || avoid.some(([x0, y0, x1, y1]) => x > x0 - 9 && x < x1 + 7 && y > y0 && y < y1 + 29) ? 60 : 0)
+      + (!sea && IDS[r] !== a && IDS[r] !== b && !can(IDS[r]) ? 6 : 0); }
+  const s = (p0[1] >> 2) * GW + (p0[0] >> 2), e = (p1[1] >> 2) * GW + (p1[0] >> 2), D = new Int32Array(n).fill(2e9), P = new Int32Array(n).fill(-1), Q = [[s]]; D[s] = 0;
+  done: for (let d = 0; d < Q.length; d++) for (const j of Q[d] || []) { if (D[j] !== d) continue; if (j === e) break done;
+    const x = j % GW, y = (j / GW) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, k = Y * GW + X; if ((!dx && !dy) || X < 0 || Y < 0 || X >= GW || Y >= GH) continue;
+      const nd = d + C[k] * (dx && dy ? 14 : 10); if (nd < D[k]) { D[k] = nd; P[k] = j; (Q[nd] ||= []).push(k); } } }
+  const c = []; for (let j = e; j >= 0; j = P[j]) c.unshift([(j % GW) * 4 + 2, ((j / GW) | 0) * 4 + 2]); c[0] = p0; c[c.length - 1] = p1;
+  // 格子路線鋸齒：前後各 2 格平均一次；再補成約 1 像素一點。海上的點放三份：船慢一點，看得出在坐船
+  const sm = c.map((q, k) => { if (!k || k === c.length - 1) return q; const w = c.slice(Math.max(0, k - 2), k + 3); return [w.reduce((t, v) => t + v[0], 0) / w.length, w.reduce((t, v) => t + v[1], 0) / w.length]; });
   const out = [];
-  for (let k = 1; k < hops.length; k++) {
-    const fw = ROADS.some(([p, r]) => p === hops[k - 1] && r === hops[k]), [s0, s1] = fw ? [hops[k - 1], hops[k]] : [hops[k], hops[k - 1]];
-    const A = [ax0(s0), ay0(s0)], B = [ax0(s1), ay0(s1)], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
-    const road = fw || ROADS.some(([p, r]) => p === s0 && r === s1), bend = road ? (hash(A[0], B[1]) - 0.5) * 0.5 : 0;
-    const cx = (A[0] + B[0]) / 2 - dy * bend, cy = (A[1] + B[1]) / 2 + dx * bend, seg = [];
-    for (let t = 0; t <= 1; t += 1 / len) { const u = 1 - t, x = u * u * A[0] + 2 * u * t * cx + t * t * B[0], y = u * u * A[1] + 2 * u * t * cy + t * t * B[1], i = cellAt(x | 0, y | 0);
-      const sea = i < 0 || REG[i] < 0 || WAT[i] === 2; for (let n = sea ? 3 : 1; n--;) seg.push([x, y, sea]); } // 海上的點放三份：船慢一點，看得出在坐船
-    out.push(...(fw ? seg : seg.reverse()));
-  }
-  // 中段踩在土路上；只在頭尾約 60 點內漸變到勇者平常站的位置（區域中心 -40,+22），不再整條平移跟土路差一段（finH3）
-  out.forEach((p, j) => { const w = Math.max(0, 1 - j / 60, 1 - (out.length - 1 - j) / 60); p[0] -= 40 * w; p[1] += 22 * w; });
-  return out;
+  for (let k = 1; k < sm.length; k++) { const [x0, y0] = sm[k - 1], [x1, y1] = sm[k], L = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+    for (let t = 0; t < L; t++) { const x = x0 + (x1 - x0) * t / L, y = y0 + (y1 - y0) * t / L, i = cellAt(x | 0, y | 0), sea = i < 0 || REG[i] < 0 || WAT[i] === 2; for (let m = sea ? 3 : 1; m--;) out.push([x, y, sea]); } }
+  out.push([...p1, false]); return out;
 }
 
 export function makeMap(canvas) {

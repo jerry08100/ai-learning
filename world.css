@@ -280,25 +280,10 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 .lk-tl small { display:block; font:0.9em var(--f-body); }
 .lk-tlbox { border:2px solid var(--sl); padding:12px 14px; margin-top:6px; min-height:120px; font-size:1em; line-height:1.75; }
 .lk-tlbox b { color:var(--y); } .lk-tlbox p { margin:6px 0; }
-.lk-seg { display:inline-flex; border:2px solid var(--sl); margin-bottom:10px; }
-.lk-seg button { font:1em var(--f-body); background:var(--nv); color:var(--muted); border:0; padding:8px 14px; min-height:44px; cursor:pointer; }
-.lk-seg button.on { background:var(--c); color:var(--k); }
 .lk-row { display:grid; grid-template-columns:minmax(6.5em,10.5em) 1fr minmax(5em,8.5em); gap:12px; align-items:center; margin:8px 0; font-size:1em; }
 .lk-row input[type=range] { width:100%; accent-color:var(--y); min-height:32px; }
 @media (pointer:coarse), (max-width:640px) { .lk-row input[type=range] { min-height:44px; } }
 .lk-row .v { font:1em var(--f-body); text-align:right; }
-.lk-bars { margin-top:10px; }
-.lk-bar { display:grid; grid-template-columns:minmax(5.5em,9em) 1fr auto; gap:10px; align-items:center; margin:4px 0; font-size:1em; }
-.lk-bar i { display:block; height:18px; background:var(--o); transition:width .3s; min-width:1px; }
-.lk-bar em { font-style:normal; color:var(--muted); }
-.lk-out { margin-top:10px; display:grid; gap:4px; }
-.lk-out div { font-size:1em; } .lk-out b { font:1.3em var(--f-body); color:var(--y); margin:0 6px; }
-.lk-out .lk-step { margin:4px 0 6px; padding:6px 10px; border-left:3px solid var(--y); background:rgba(232,200,119,.08); font-size:.85em; line-height:1.7; color:var(--w); }
-.lk-out .lk-step i { font-style:normal; font:.85em var(--f-pixel); color:var(--y); margin-right:8px; }
-.lk-out .lk-step div { font-size:1em; display:inline; } .lk-out .lk-step div + div::before { content:''; display:block; }
-.lk-out .lk-step b { font:1em var(--f-body); font-weight:700; color:var(--y); margin:0 2px; }
-.lk-pre { margin-top:10px; font-size:1em; color:var(--muted); }
-.lk-pre button { font-size:1em; background:none; border:2px solid var(--gold); color:var(--y); padding:4px 12px; margin:6px 8px 0 0; min-height:44px; cursor:pointer; }
 .lk-scale { position:relative; display:flex; align-items:flex-end; justify-content:center; height:150px; margin:4px 0; }
 .lk-scale .pan { width:150px; height:70px; display:grid; place-items:center; font:1em var(--f-body); border:2px solid var(--o); transition:transform .5s; }
 .lk-scale .pan.r { border-color:var(--g); }
@@ -334,10 +319,10 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
   .lk-row { grid-template-columns:1fr auto; } .lk-row input { grid-column:1/-1; grid-row:2; }
   .lk-scale .pan { width:110px; } .lk-scale .beam { width:250px; margin-left:-125px; }
 }
-@media (prefers-reduced-motion:reduce) { .lk-bub .nx, .lk-chip.no { animation:none; } .lk-flip .in, .lk-scale .pan, .lk-scale .beam, .lk-bar i, .lk-meter i { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .lk-bub .nx, .lk-chip.no { animation:none; } .lk-flip .in, .lk-scale .pan, .lk-scale .beam, .lk-meter i { transition:none; } }
 
 /* 內容文字用一般字體（使用者 2026-11-15：只有系統介面用像素字），標題類加粗 */
-.lk-h, .lk-cards b, .lk-bin > span, .lk-flip .f, .lk-pre-terms dt, .lk-cmp thead th, .lk-memo, .lk-out b, .lk-st { font-weight:700; }
+.lk-h, .lk-cards b, .lk-bin > span, .lk-flip .f, .lk-pre-terms dt, .lk-cmp thead th, .lk-memo, .lk-st { font-weight:700; }
 /* 流程改橫排（使用者 2026-11-15：直排太浪費空間），放不下自動折行，步驟間用箭頭 */
 .lk-flow { display:flex; flex-wrap:wrap; gap:14px 38px; align-items:stretch; }
 .lk-flow li { flex:1 1 10em; display:flex; flex-direction:column; gap:4px; border:2px solid var(--sl); background:var(--nv); padding:12px 14px; position:relative; }
@@ -365,11 +350,6 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 :where(.lk-fit) button { font-size:1em; font-family:inherit; } /* 按鈕預設不繼承字級，關卡裡的按鈕跟著放大 */
 #card > .lk-fit { margin:auto 0; } /* 內容短時在卡片裡垂直置中 */
 
-/* 小算盤：寬螢幕左右兩欄（左：滑桿與情境，右：長條與結果），滑桿標籤在上、數值在右 */
-.lk-calc { display:grid; gap:0 2em; }
-.lk-calc .lk-row { grid-template-columns:1fr auto; gap:0 12px; margin:4px 0 8px; } .lk-calc .lk-row input { grid-column:1/-1; grid-row:2; }
-.lk-calc .lk-bars { margin-top:6px; }
-@media (min-width:900px) { .lk-calc { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; } .lk-calc .lk-cr > :first-child { margin-top:0; } }
 /* 對話舞台高度跟視窗高度走：矮螢幕不壓掉對話框，高螢幕放大 */
 .lk-stage { --sh:min(calc(100dvh - 410px), 40dvh); max-width:min(100%,44em,max(360px,calc(var(--sh) * 2.667))); }
 @media (max-width:899px) { .lk-stage { max-width:100%; } }
@@ -377,8 +357,6 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 /* 陷阱卡：寬螢幕多欄排，一頁看完 */
 .lk-traps { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,22em),1fr)); gap:0 14px; }
 .lk-traps .lk-trap { margin:0 0 12px; padding:10px 14px; line-height:1.6; }
-/* 小算盤的滑桿：寬度夠就兩欄並排，省高度 */
-.lk-rows { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr)); gap:0 1.5em; }
 /* 小檢查／試煉題：寬螢幕左題目選項、右解析（答前先放說明，不留空洞也不會答完才跳版） */
 .fb-ph { display:none; }
 @media (min-width:900px) {
@@ -435,6 +413,9 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 .fb-ph .ghost { visibility:hidden; margin:0; }
 .fb-ph-t { position:absolute; inset:0; display:grid; place-items:center; padding:16px; text-align:center; font-size:max(18px, .8em); }
 .lk-fit .fb-ph { min-height:0; font-size:1em; }
+.lk-why.lk-ph { position:relative; border-left-color:transparent; background:none; outline:2px dashed var(--sl); outline-offset:-2px; color:var(--muted); } .lk-ph .ghost { visibility:hidden; }
+.lk-ph .fb-ph-t { padding:4px 14px; } .lk-ph:has(.ghost[hidden]) { display:none; }
+@media (max-width:899px) { .lk-why.lk-ph { display:none; } }
 @media (max-width:899px) { .fb-ph .ghost { display:none; } }
 
 /* 分類答案方塊、名詞方塊、時間軸、資料色、出處 */
@@ -443,7 +424,6 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 .lk-tl { align-items:stretch; }
 .lk-tl button { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; text-align:center; }
 .lk-tl small { text-wrap:balance; word-break:keep-all; overflow-wrap:anywhere; } /* 時間軸短句只在空白、標點換行，不把詞拆開 */
-.lk-bar i { background:var(--data); }
 .card .lk-fit .refs { font-size:max(14px, min(.45em, 20px)); color:var(--muted); margin-top:28px; padding-top:0; line-height:1.6; }
 .refs a { color:var(--muted); text-decoration-color:rgba(189,182,162,.45); text-decoration-thickness:1px; text-underline-offset:3px; }
 .refs a:hover { color:var(--c); }
@@ -501,10 +481,6 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 }
 @media (max-width:899px) { .lk-tog { grid-template-columns:repeat(2,minmax(0,1fr)); } .lk-tog[data-n="1"] { grid-template-columns:minmax(0,1fr); } }
 @media (max-width:420px) { .lk-tog { grid-template-columns:minmax(0,1fr); } }
-/* 9. 小算盤：滑桿兩端標上下限、情境整組另起一列 */
-.lk-row .lim { grid-column:1 / -1; display:flex; justify-content:space-between; font-size:.8em; color:var(--muted); line-height:1.2; margin-top:-2px; }
-.lk-row .lim i { font-style:normal; }
-.lk-pre-b { display:flex; flex-wrap:wrap; gap:8px; margin-top:6px; } .lk-pre-b button { margin:0; }
 /* 10. 重看鈕留在框內 */
 .lk-bub { padding-bottom:12px; } .lk-replay { margin:2px 6px 2px 0; }
 /* 13. 出處連結對比 */
@@ -540,7 +516,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 
 /* ---- 2026-11-16 第四輪盲審定點修正 ---- */
 /* 1. 短文字元素只在標點、空白處換行，真的太長才任意斷（長段落由 lessonkit.js 的 zh-TW 斷詞處理） */
-.lk-opts button, .lk-cards > div, .lk-flow li, .lk-chip, .lk-bin > span, .lk-tl button, .lk-trap b, .lk-term b, .lk-cmp th, .lk-cmp td, .lk-tog button, .lk-row label, .lk-bar span, .lk-seg button, .lk-pre button { word-break:keep-all; overflow-wrap:anywhere; }
+.lk-opts button, .lk-cards > div, .lk-flow li, .lk-chip, .lk-bin > span, .lk-tl button, .lk-trap b, .lk-term b, .lk-cmp th, .lk-cmp td, .lk-tog button, .lk-row label { word-break:keep-all; overflow-wrap:anywhere; }
 /* 2. 「往下還有內容」放在卡片外、按鈕列上方的空條；不蓋任何內容，也沒有漸層 */
 .nav .scrollcue { display:none; }
 @media (min-width:900px) {
@@ -564,9 +540,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 /* 7. 手機按鈕列不要比按鈕寬的深色帶 */
 .nav { background:none; }
 
-/* 驗收第 1 輪：小算盤算式與長條標籤不低於 18px；7 步以上的流程在矮視窗收緊，不用卡內捲 */
-.lk-out .lk-step { font-size:max(18px, .85em); } .lk-out .lk-step i { font-size:max(14px, .85em); }
-.lk-bar, .lk-bar span, .lk-bar em { font-size:max(18px, 1em); }
+/* 驗收第 1 輪：7 步以上的流程在矮視窗收緊，不用卡內捲 */
 .lk-flow:has(> li:nth-child(7)), .lk-fit.tight .lk-flow { gap:8px 30px; } .lk-flow:has(> li:nth-child(7)) li, .lk-fit.tight .lk-flow li { padding:6px 10px; gap:2px; line-height:1.45; }
 .lk-flow:has(> li:nth-child(7)) li span, .lk-fit.tight .lk-flow li span { margin-bottom:0; width:1.5em; height:1.5em; } .lk-flow:has(> li:nth-child(7)) li:not(:last-child)::after, .lk-fit.tight .lk-flow li:not(:last-child)::after { right:-24px; }
 .lk-flow em { font-size:max(18px, .95em); } /* 驗收第 2 輪：流程說明算內容，不低於 18px */
@@ -634,7 +608,7 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:var(--sl); }
 
 /* ==== 2026-12-03 美術全面換第 1 階段（照美術升級樣張第 2 版 ui2.css）==== */
 /* 整體介面：深藍底、像素切角雙線框（外深、中淡藍、內深藍）＋金色菱形角飾、俐方體 11 號、按鈕狀態（一般／主要金／hover／按下／鍵盤焦點／停用）。
-   字級一律沿用上面各段的設定，只換外觀（使用者：字不准比現在小）。俐方體子集 assets/cubic11-fill.woff2（OFL，授權 assets/Cubic11_OFL.txt）收全站介面與課程字串 2665 字 */
+   字級一律沿用上面各段的設定，只換外觀（使用者：字不准比現在小）。俐方體子集 assets/cubic11-fill.woff2（OFL，授權 assets/Cubic11_OFL.txt）收全站介面與課程字串 3012 字，加了課程就跑 06_設計稿/font_subset.py 重做 */
 :root { --bg0:#090b16; --bg1:#0d1020; --bg2:#1b2140; --edge:#05060c; --line:#6f80b4; --line-hi:#a9b9ea; --line-dim:#38446f; --inner:#1a2140;
   --gold2:#d8b46a; --gold-hi:#f3d48e; --paper:#f1ead8; --muted2:#a9b3cf; --teal-d:#2b8f88; --ok2:#86dba0; --bad2:#ff9584;
   --f-px:"Cubic11Fill",var(--f-body0); --f-body0:system-ui,-apple-system,"Noto Sans TC","Microsoft JhengHei",sans-serif;
@@ -662,7 +636,7 @@ header h1, .ttl, .sh-head h2, .result h2, .lside h3 { color:var(--gold2); text-s
 .dom { color:var(--c); }
 
 /* 按鈕：主要（金）＝ .pbtn；一般（深藍）＝ .pbtn.sec 與頂列、面板上的小按鈕 */
-.pbtn, .pbtn.sec, .back, .pbtn-s, .lite, .x, .fold-btn, .lk-replay, .lk-allopen, .lk-pre button {
+.pbtn, .pbtn.sec, .back, .pbtn-s, .lite, .x, .fold-btn, .lk-replay, .lk-allopen {
   --k6:6px; border:0; font-family:var(--f-px); letter-spacing:.06em; cursor:pointer; filter:none;
   clip-path:polygon(var(--k6) 0, calc(100% - var(--k6)) 0, 100% var(--k6), 100% calc(100% - var(--k6)), calc(100% - var(--k6)) 100%, var(--k6) 100%, 0 calc(100% - var(--k6)), 0 var(--k6));
   transition:background .15s, transform .08s; -webkit-tap-highlight-color:transparent; }
@@ -670,9 +644,9 @@ header h1, .ttl, .sh-head h2, .result h2, .lside h3 { color:var(--gold2); text-s
   box-shadow:inset 0 0 0 2px var(--edge), inset 0 0 0 4px #fff0c4, inset 0 -6px 0 0 rgba(0,0,0,.22); }
 .pbtn:hover { background:linear-gradient(180deg, #ffe3a4, #d8a64c); filter:none; }
 .pbtn small { color:#5a4310; }
-.pbtn.sec, .back, .pbtn-s, .lite, .x, .fold-btn, .lk-allopen, .lk-pre button { color:var(--paper); text-shadow:none; background:linear-gradient(180deg, #2c3765, #1d2448);
+.pbtn.sec, .back, .pbtn-s, .lite, .x, .fold-btn, .lk-allopen { color:var(--paper); text-shadow:none; background:linear-gradient(180deg, #2c3765, #1d2448);
   box-shadow:inset 0 0 0 2px var(--edge), inset 0 0 0 4px var(--ln, var(--line)), inset 0 -6px 0 0 rgba(0,0,0,.28); }
-.pbtn.sec:hover, .back:hover, .pbtn-s:hover, .lite:hover, .x:hover, .fold-btn:hover, .lk-allopen:hover, .lk-pre button:hover { --ln:var(--line-hi); color:var(--paper); background:linear-gradient(180deg, #36437a, #232c57); }
+.pbtn.sec:hover, .back:hover, .pbtn-s:hover, .lite:hover, .x:hover, .fold-btn:hover, .lk-allopen:hover { --ln:var(--line-hi); color:var(--paper); background:linear-gradient(180deg, #36437a, #232c57); }
 .lk-replay { color:#21170a; background:linear-gradient(180deg, var(--gold-hi), #c9973f); box-shadow:inset 0 0 0 2px var(--edge), inset 0 0 0 3px #fff0c4; }
 .lk-replay:hover { background:linear-gradient(180deg, #ffe3a4, #d8a64c); }
 .pbtn:active, .pbtn.sec:active, .back:active, .pbtn-s:active, .lite:active, .x:active, .fold-btn:active, .lk-allopen:active { transform:translateY(2px); }
@@ -853,36 +827,47 @@ ul.pts li:hover:not(.s-lock), ul.pts li:focus-visible { background:rgba(111,128,
 }
 @media (prefers-reduced-motion:reduce) { .st-pt img { animation:none; } .st-lbl span { animation:none; opacity:1; } .st-pt, .lk-chip, .pbtn, .back { transition:none; } .lk-chip.no { animation:none; } }
 /* 1366×657 這類矮螢幕：18px（名詞卡 15px）仍要卡內捲時，fitCard 才加 .lk-cpt／.lk-cpt2 收緊版面；放得下的尺寸（1920×950）不會有這兩個 class */
-.lk-sw { display:none; }
 @media (min-width:900px) {
   .lk-fit.lk-cpt .lk-h { margin-bottom:6px; }
-  /* 小算盤：左右兩欄改成自動平衡的兩欄（輸入在前、結果在後，左欄有空就接著排結果），滑桿下的最小／最大值收掉 */
-  .lk-fit.lk-cpt .lk-calc { display:block; columns:2; column-gap:2em; }
-  .lk-fit.lk-cpt .lk-cl, .lk-fit.lk-cpt .lk-cr { display:contents; }
-  .lk-fit.lk-cpt .lk-calc .lk-seg, .lk-fit.lk-cpt .lk-calc .lk-row, .lk-fit.lk-cpt .lk-calc .lk-pre, .lk-fit.lk-cpt .lk-calc .lk-bar, .lk-fit.lk-cpt .lk-out > div { break-inside:avoid; }
-  .lk-fit.lk-cpt .lk-calc .lk-rows { display:block; }
-  .lk-fit.lk-cpt .lk-calc .lk-row { grid-template-columns:minmax(6em,9.5em) minmax(4em,1fr) auto; margin:0 0 6px; } .lk-fit.lk-cpt .lk-calc .lk-row input { grid-column:2; grid-row:1; } .lk-fit.lk-cpt .lk-row .lim { display:none; } /* 標籤、滑桿、數值排同一列 */
-  .lk-fit.lk-cpt .lk-seg { margin-bottom:6px; }
-  .lk-fit.lk-cpt .lk-pre { margin-top:0; display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; } .lk-fit.lk-cpt .lk-pre-b { display:contents; } .lk-fit.lk-cpt .lk-pre button { margin:0; } /* 「試試這些情境」跟按鈕排同一列 */
-  .lk-fit.lk-cpt .lk-calc .lk-bars, .lk-fit.lk-cpt .lk-calc .lk-out { margin-top:6px; }
-  .lk-fit.lk-cpt .lk-out { display:block; } .lk-fit.lk-cpt .lk-out > div { margin-bottom:6px; }
-  .lk-fit.lk-cpt .lk-out .lk-step { margin:2px 0 0; padding:4px 10px; }
-  /* 算式收合（.lk-cpt2）：點結果看算式，一次開一個 */
-  .lk-fit.lk-cpt2 .lk-o .lk-sw { display:none; /* 算式一律攤開，不收合（使用者 2026-12-09：算式預設打開） */ font-size:.85em; color:var(--c); background:none; border:1px solid var(--line-dim, var(--sl)); padding:.1em .6em; margin-left:6px; vertical-align:.1em; cursor:pointer; }
-  .lk-fit.lk-cpt2 .lk-o:hover .lk-sw, .lk-fit.lk-cpt2 .lk-o:focus-visible .lk-sw { color:var(--y); border-color:var(--y); }
   /* 比較表：格子內距、行高收小 */
   .lk-fit.lk-cpt .lk-cmp { line-height:1.45; } .lk-fit.lk-cpt .lk-cmp th, .lk-fit.lk-cpt .lk-cmp td { padding:4px 8px; }
   /* 分類：籃子不留最小高度、間距收小 */
   .lk-fit.lk-cpt .lk-bins { gap:8px; margin-top:8px; } .lk-fit.lk-cpt .lk-bin { min-height:0; padding:6px 8px; gap:6px; }
   .lk-fit.lk-cpt .lk-chips { gap:6px; } .lk-fit.lk-cpt .lk-chip { padding:4px 10px; min-height:40px; }
   .lk-fit.lk-cpt .lk-small { margin-top:6px; }
+  /* 分類、這段要講再放不下：卡片與籃子內距、行距再收（字級不動） */
+  .lk-fit.lk-cpt2 .lk-bins { gap:6px; margin-top:4px; } .lk-fit.lk-cpt2 .lk-bin { padding:4px 6px; gap:3px; } .lk-fit.lk-cpt2 .lk-chips { gap:4px; } .lk-fit.lk-cpt2 .lk-chip { padding:2px 8px; min-height:0; line-height:1.35; }
+  .lk-fit.lk-cpt .lk-small { line-height:1.5; } .lk-fit.lk-cpt2 .lk-small { margin-top:4px; line-height:1.4; } .lk-fit.lk-cpt2 > .lk-chips:empty { display:none; }
+  .lk-fit.lk-cpt .lk-goal { margin-bottom:10px; line-height:1.45; } .lk-fit.lk-cpt .lk-pre-terms dd { line-height:1.5; margin-top:2px; } .lk-fit.lk-cpt2 .lk-goal { margin-bottom:8px; line-height:1.35; } .lk-fit.lk-cpt2 .lk-pre-terms dt { font-size:1.06em; line-height:1.35; } .lk-fit.lk-cpt2 .lk-pre-terms dd { line-height:1.35; margin-top:0; }
+  .lk-fit.lk-cpt3 .lk-pre-terms dl { display:block; columns:3; column-gap:2em; padding:6px 0; } .lk-fit.lk-cpt3 .lk-pre-terms dl > div { break-inside:avoid; margin-bottom:16px; } .lk-fit.lk-cpt3 .lk-pre-terms :is(dt, dd) { display:inline; } .lk-fit.lk-cpt3 .lk-pre-terms dt::after { content:"："; } /* 名詞很多：依高度自動分三欄、名詞和解釋接在同一行 */
   /* 小檢查：.lk-cpt 收行距內距；.lk-cpt2 題目、附圖、選項排左欄，解析佔右欄整個高度 */
   .lk-fit.lk-cpt .qwrap .q { line-height:1.5; margin-bottom:6px; } .lk-fit.lk-cpt .qwrap .opts { gap:6px; } .lk-fit.lk-cpt .qwrap .opt { padding:4px 10px; } .lk-fit.lk-cpt .fb { line-height:1.5; padding:8px 10px; }
   .lk-fit.lk-cpt2 .qwrap .q { grid-area:1/1/2/2; } .lk-fit.lk-cpt2 .qwrap > img { grid-area:2/1/3/2; } .lk-fit.lk-cpt2 .qwrap .opts { grid-area:3/1/4/2; } .lk-fit.lk-cpt2 .qwrap #fbx { grid-area:1/2/4/3; }
   .lk-fit.lk-cpt3 .qwrap .opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .lk-fit.lk-cpt4 .qwrap { grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); } /* 再放不下：選項排兩欄，再不行解析欄加寬 */
+  /* 長題（finJ）：.lk-cpt5 題目全寬、選項全寬排兩欄、解析放最下面全寬（字級下限照舊 18px）；
+     .lk-cpt6 只在作答後：沒選也不是正解的選項收成一行、題目收成一行（點題目展開，title 提示） */
+  .lk-fit.lk-cpt5 .qwrap { grid-template-columns:minmax(0,1fr); } .lk-fit.lk-cpt5 .qwrap > * { grid-area:auto !important; }
+  .card .lk-fit.lk-cpt5 .qwrap .q { font-size:1em; line-height:1.45; } .lk-fit.lk-cpt5 .qwrap .opts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .lk-fit.lk-cpt5 .qwrap .opt { line-height:1.4; padding:2px 8px; }
+  .lk-fit.lk-cpt5 .qwrap #fbx { margin-top:6px; } .lk-fit.lk-cpt5 .fb { line-height:1.45; padding:6px 10px; }
+  /* 有附圖：作答前圖在左、選項在右；作答後（.lk-cpt6）選項移到圖下面、解析佔右欄 */
+  .lk-fit.lk-cpt5 .qwrap.qimg { grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto 1fr; }
+  .lk-fit.lk-cpt5 .qwrap.qimg .q { grid-area:1/1/2/3 !important; } .lk-fit.lk-cpt5 .qwrap.qimg > img { grid-area:2/1/4/2 !important; margin-bottom:6px; }
+  .lk-fit.lk-cpt5 .qwrap.qimg .opts { grid-area:2/2/3/3 !important; margin-top:4px; } .lk-fit.lk-cpt5 .qwrap.qimg #fbx { grid-area:3/2/4/3 !important; }
+  .lk-fit.lk-cpt6 .qwrap.qimg > img { grid-area:2/1/3/2 !important; max-height:min(30dvh,380px); } .lk-fit.lk-cpt6 .qwrap.qimg .opts { grid-area:3/1/4/2 !important; margin-top:0; } .lk-fit.lk-cpt6 .qwrap.qimg #fbx { grid-area:2/2/4/3 !important; margin-top:4px; }
+  .lk-fit.lk-cpt6 .qwrap .q:not(.open), .lk-fit.lk-cpt6 .qwrap .opt:not(.right):not(.wrong) { display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; }
+  .lk-fit.lk-cpt6 .qwrap .q:not(.open) { cursor:pointer; }
+  /* .lk-cpt7：cpt5／cpt6 還差一點的極長題（題組、附圖程式題）再收行高與間距、附圖再矮；作答後選的和正解也收成兩行（title 看全文）。字級不變 */
+  .card .lk-fit.lk-cpt7 .qwrap .q { line-height:1.3; margin-bottom:4px; } .lk-fit.lk-cpt7 .qwrap .opts { gap:3px; } .lk-fit.lk-cpt7 .qwrap .opt { line-height:1.3; padding:0 6px; }
+  .lk-fit.lk-cpt7 .qwrap #fbx { margin-top:4px; } .lk-fit.lk-cpt7 .fb { line-height:1.3; padding:2px 8px; } .lk-fit.lk-cpt7 .fb .res { margin-bottom:2px; }
+  .lk-fit.lk-cpt7 .qwrap.qimg > img { max-height:min(26dvh,300px); margin:2px 0 4px; }
+  #card:has(.lk-cpt7) { padding-top:10px; padding-bottom:14px; } #card:has(.lk-cpt7) .kind { margin-bottom:4px; } /* 同對話卡：卡片上下內距與標籤下緣收小 */
+  .lk-fit.lk-cpt6.lk-cpt7 .qwrap .opt:is(.right,.wrong) { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .lk-fit.lk-cpt5 .qwrap #fbx > .fb-ph { display:none; } /* 長題作答前不放「解析會顯示在這裡」佔位框（1366 長題只差這一格） */
+  .lk-fit.lk-cpt6 .qwrap .opts { grid-auto-flow:row dense; align-items:start; } .lk-fit.lk-cpt6 .qwrap .opt:is(.right,.wrong) { grid-column:1/-1; } /* 作答後：選的和正解佔整列，其他收成一行兩兩並排 */  .lk-fit.lk-cpt6 .qwrap:not(.qimg) .fb { columns:2; column-gap:24px; } .lk-fit.lk-cpt6 .qwrap:not(.qimg) .fb .res { column-span:all; } /* 解析全寬時分兩欄 */
   /* 名詞卡：各列照自己最高那格算高；.lk-cpt2 解釋不先佔位，點開才出現 */
   .lk-terms.lk-cpt[style*="--cols"], .lk-terms.lk-cpt2[style*="--cols"] { grid-auto-rows:auto; }
   .lk-terms.lk-cpt2 .lk-term .d { display:none; } .lk-terms.lk-cpt2 .lk-term.on .d { display:block; } .lk-terms.lk-cpt2 .lk-term.on .lk-hint { display:none; }
+  .lk-terms.lk-cpt2:has(> :nth-child(17)) .lk-hint { display:none; } .lk-terms.lk-cpt2:has(> :nth-child(17)) .lk-term { padding-block:6px; } /* 17 個名詞以上：每格的「點一下看解釋」收掉，卡片上方那句還在 */
 }
 
 /* ---- finG 字型統一（2026-12-10）：像素字全站只用內嵌俐方體 11 號子集（已拿掉 Google Fonts DotGothic16，離線可用）；地圖頁首副標屬介面標籤，也用像素字 ---- */
@@ -911,6 +896,7 @@ header .sub span { font-family:var(--f-px); }
   background:var(--nv); border:1px solid var(--gold-d); color:var(--w); font-family:var(--f-body0, var(--f-body)); }
 .bk-c img { grid-row:span 2; width:36px; height:36px; object-fit:contain; image-rendering:pixelated; }
 .bk-c b { font-weight:400; font-size:15px; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bk.tight .bk-c b { -webkit-line-clamp:1; } .bk.tight .bk-grid { gap:4px; } /* finJ：桌機放不下（最後一列到外框不到 32px）就標題改單行省略，完整標題看 title 提示 */
 .bk-c i { font:12px var(--f-px); font-style:normal; color:var(--g); }
 button.bk-c { cursor:pointer; } button.bk-c:hover { border-color:var(--y); }
 .bk-c.s-ok { border-color:var(--g); }

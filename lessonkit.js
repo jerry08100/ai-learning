@@ -1,4 +1,4 @@
-// 互動關卡元件：知識點的「關卡式閱讀」（使用者 2026-11-14 選定：NPC 對話、圖解、互動小算盤、先猜再看）。
+// 互動關卡元件：知識點的「關卡式閱讀」（使用者 2026-11-14 選定：NPC 對話、圖解、先猜再看）。
 // 資料在 earth-lessons.json／ai-lessons.json：{ 知識點 id: { memo, blocks:[...] } }。world.js 把每個 block 當成一張卡，
 // 呼叫 mount(block, el, ctx, done)；done() 之後才能按下一張（對話講完、猜題答完、分類全對、時間軸看完）。
 // 名詞卡、陷阱卡、記憶點由 world.js 用知識點既有的 terms／pitfalls 與 memo 自動接在最後。
@@ -38,6 +38,7 @@ const seeIt = (e) => requestAnimationFrame(() => e.isConnected && e.scrollIntoVi
 const NPC = {
   // 華夏史國
   xianqin: '考古學家 岳山', qinhan: '策展人 雲舒', weijin: '藝術史研究員 竹川',
+  suitang: '壁畫修復師 蘇卉', song: '書畫修復師 沈硯', yuan: '民族學研究員 塔娜', ming: '海事史研究員 閻濤', qing: '檔案館員 紀青',
   // 地球永續國
   climate: '議員 葛蘭', disclose: '永續揭露經理 瑪琳', inventory: '碳盤查師 阿哲', footprint: '碳足跡分析師 苔絲',
   energy: '節能技師 老鐵', renew: '綠電工程師 莉亞', carbon: '碳資產分析師 柏恩',
@@ -46,28 +47,6 @@ const NPC = {
   sea: '生成式 AI 研究員 汐', capital: '專案經理 艾德', claude: '開發者 克勞', net: '網路工程師 帆',
 };
 const ME = '見習生 小禾';
-
-// ---- 安全的小算式：只准數字、運算子、括號、輸入名稱與少數 Math 函式 ----
-const FN = { min: Math.min, max: Math.max, round: Math.round, abs: Math.abs, pow: Math.pow, floor: Math.floor, ceil: Math.ceil };
-export function compile(expr, names) {
-  if (!/^[\w\s+\-*/().,<>=?:!&|%]*$/.test(expr)) throw new Error(`算式含不允許的字元：${expr}`);
-  for (const id of expr.match(/[A-Za-z_]\w*/g) || []) if (!names.includes(id) && !(id in FN)) throw new Error(`算式用到未定義的名稱 ${id}：${expr}`);
-  // eslint-disable-next-line no-new-func
-  const f = new Function(...Object.keys(FN), ...names, `return (${expr});`);
-  return (vals) => f(...Object.values(FN), ...names.map((n) => vals[n]));
-}
-const fmt = (v, d = 0) => (Number.isFinite(v) ? v.toLocaleString('zh-TW', { maximumFractionDigits: d, minimumFractionDigits: 0 }) : '—');
-// 小算盤的「計算過程」（使用者 2026-11-16：要看到怎麼算，不是只有數字在變）。
-// 輸出有 steps（字串陣列，{算式} 會代入當下數值，可加 |位數，例 {e-25000|0}）就照它寫；
-// 沒有 steps 且公式只有加減乘除，就自動把數值代進公式；其餘（有條件、max/min）一定要寫 steps，check-lessons 會擋。
-export const SIMPLE_F = (f) => /^[\w\s+\-*/().]*$/.test(f) && !/\b(max|min|round|abs|floor|ceil|pow|sqrt|log|exp)\b/.test(f);
-function stepLines(o, names, v, digits) {
-  if (o.steps?.length) return o.steps.map((s) => esc(s).replace(/\{([^}|]+)(?:\|(\d))?\}/g, (_, e, d) => `<b>${fmt(compile(e.replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&'), names)(v), d == null ? 2 : +d)}</b>`));
-  if (!SIMPLE_F(o.f)) return [];
-  const sym = { '*': ' × ', '/': ' ÷ ', '+': ' ＋ ', '-': ' － ' };
-  const s = o.f.match(/[A-Za-z_]\w*|\d+(?:\.\d+)?|[-+*/()]/g).map((t) => (t in sym ? sym[t] : /^[A-Za-z_]/.test(t) ? `<b>${fmt(v[t], 4)}</b>` : /\d/.test(t) ? fmt(+t, 4) : t)).join('').replace(/\s+/g, ' ').trim();
-  return [s.replace(/\( /g, '(').replace(/ \)/g, ')')];
-}
 
 // ---- 各種卡 ----
 const K = {
@@ -119,10 +98,12 @@ const K = {
   // 先猜再看：{q, opts, ans, why}
   guess(b, el, ctx, done) {
     el.append(h('p', 'lk-q', tx(b.q))); const box = h('div', 'lk-opts'); el.append(box);
+    // 解析先隱形排進去（電腦版），作答前後字級、版面一樣，選項不會先放大到剩一兩個字換行（使用者 2026-12 回報）；手機 CSS 不顯示
+    const ph = h('div', 'lk-why lk-ph', `<div class="ghost" aria-hidden="true"><b>✔ 猜對了！</b> ${tx(b.why)}</div><span class="fb-ph-t">選一個答案，解析會顯示在這裡。</span>`);
     b.opts.forEach((o, i) => { const btn = h('button', null, tx(o)); btn.onclick = () => {
-      box.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j === b.ans) x.classList.add('ok'); });
+      ph.remove(); box.querySelectorAll('button').forEach((x, j) => { x.disabled = true; if (j === b.ans) x.classList.add('ok'); });
       if (i !== b.ans) btn.classList.add('no');
-      const why = h('div', i === b.ans ? 'lk-why' : 'lk-why no', `<b>${i === b.ans ? '✔ 猜對了！' : '✘ 差一點。'}</b> ${tx(b.why)}`); el.append(why); done(); seeIt(why); }; box.append(btn); });
+      const why = h('div', i === b.ans ? 'lk-why' : 'lk-why no', `<b>${i === b.ans ? '✔ 猜對了！' : '✘ 差一點。'}</b> ${tx(b.why)}`); el.append(why); done(); seeIt(why); }; box.append(btn); }); el.append(ph);
   },
   // 比較表：{cols:[...], rows:[[...], ...]}，第一欄是列標題
   compare(b, el, ctx, done) {
@@ -167,37 +148,6 @@ const K = {
         if (seen.size === b.events.length) done(); }; tl.append(btn); });
     tl.firstChild.click();
   },
-  // 小算盤：{inputs:[{k,label,unit,min,max,step,val}], modes?:[{label, consts}], outputs:[{label,f,unit,digits}], bars?:[{label,f}], presets?:[{label, vals}], notes?:[{when,text}]}
-  calc(b, el, ctx, done) {
-    const modes = b.modes || [{ label: '', consts: {} }], cnames = Object.keys(modes[0].consts || {}), names = [...b.inputs.map((x) => x.k), ...cnames];
-    const outs = b.outputs.map((o) => ({ ...o, fn: compile(o.f, names) })), bars = (b.bars || []).map((o) => ({ ...o, fn: compile(o.f, names) }));
-    const notes = (b.notes || []).map((o) => ({ ...o, fn: compile(o.when, names) }));
-    const val = Object.fromEntries(b.inputs.map((x) => [x.k, x.val])); let mode = 0;
-    if (modes.length > 1) { const seg = h('div', 'lk-seg'); modes.forEach((m, i) => { const s = h('button', i ? '' : 'on', esc(m.label)); s.onclick = () => { mode = i; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === s)); draw(); }; seg.append(s); }); el.append(seg); }
-    // 左欄：模式、滑桿、情境；右欄：長條、結果、提示（寬螢幕左右並排，窄螢幕上下疊）
-    const colL = h('div', 'lk-cl'), colR = h('div', 'lk-cr'), calcBox = h('div', 'lk-calc'); calcBox.append(colL, colR); el.append(calcBox);
-    const sg = el.querySelector('.lk-seg'); if (sg) colL.append(sg);
-    const rows = h('div', 'lk-rows'); colL.append(rows);
-    b.inputs.forEach((x) => { const id = `lk-${ctx.uid}-${x.k}`, r = h('div', 'lk-row', `<label for="${id}">${tx(x.label)}</label><input id="${id}" type="range" min="${x.min}" max="${x.max}" step="${x.step || 1}" value="${x.val}"><span class="v"></span><span class="lim"><i>${fmt(x.min, 2)}${/^[%％]/.test(x.unit || '') ? '' : ' '}${esc(x.unit || '')}</i><i>${fmt(x.max, 2)}${/^[%％]/.test(x.unit || '') ? '' : ' '}${esc(x.unit || '')}</i></span>`);
-      r.querySelector('input').oninput = (e) => { val[x.k] = +e.target.value; draw(); }; rows.append(r); });
-    const bu = b.inputs.every((x) => x.unit && x.unit === b.inputs[0].unit) && b.outputs[0].unit === b.inputs[0].unit ? b.inputs[0].unit : '', barEl = h('div', 'lk-bars'), outEl = h('div', 'lk-out'), noteEl = h('p', 'lk-small'); colR.append(outEl, noteEl); { const L = Math.ceil(b.inputs.length / 2) * 80 + (b.presets ? 70 : 0) + (modes.length > 1 ? 50 : 0), R = bars.length * 33 + outs.length * 40 + 30, mv = bars.length * 33; // 估兩欄高度，搬長條能讓較高那欄變矮才搬
-      if (bars.length && Math.max(L + mv, R - mv) < Math.max(L, R)) rows.after(barEl); else colR.prepend(barEl); }
-    if (b.presets) { const p = h('div', 'lk-pre', '<div>試試這些情境：</div>'), pb = h('div', 'lk-pre-b'); p.append(pb); b.presets.forEach((x) => { const btn = h('button', null, tx(x.label)); btn.onclick = () => { Object.assign(val, x.vals); draw(); }; pb.append(btn); }); colL.append(p); }
-    function draw() {
-      const v = { ...val, ...(modes[mode].consts || {}) };
-      b.inputs.forEach((x) => { const r = el.querySelector(`#lk-${ctx.uid}-${x.k}`); r.value = val[x.k]; r.parentNode.querySelector('.v').textContent = `${fmt(val[x.k], Math.max(2, (String(x.step || 1).split(/[.e-]/)[1] || '').length, x.step < 1e-3 ? 6 : 0))}${/^[%％]/.test(x.unit || '') ? '' : ' '}${x.unit || ''}`; }); // 小數位跟著 step，0.001 不會被顯示成 0
-      // 拉到 0 讓分母為 0 時（例：沒有節省→回收年限）不顯示「—」，直接寫無法計算（驗收第 1 輪觀察）
-      const NA = '分母為 0，無法計算', bv = bars.map((o) => [o.label, o.fn(v)]), mx = Math.max(1e-9, ...bv.map((x) => Math.abs(x[1])).filter(Number.isFinite));
-      barEl.innerHTML = bv.map(([l, n]) => `<div class="lk-bar"><span>${tx(l)}</span><i style="width:${Number.isFinite(n) ? Math.abs(n) / mx * 100 : 0}%"></i><em>${Number.isFinite(n) ? `${fmt(n, 1)}${/^[%％]/.test(bu) ? '' : bu ? ' ' : ''}${esc(bu)}` : '無法計算'}</em></div>`).join('');
-      outEl.innerHTML = outs.map((o, i) => { const n = o.fn(v), fin = Number.isFinite(n), res = fin ? `${fmt(n, o.digits ?? 0)}${/^[%％]/.test(o.unit || '') ? '' : ' '}${esc(o.unit || '')}` : NA, st = stepLines(o, names, v);
-        return `<div${st.length ? ` data-i="${i}" class="lk-o${i === openO ? ' open' : ''}"` : ''}><span>${tx(o.label)}</span><bdi class="nw">${fin ? `<b>${fmt(n, o.digits ?? 0)}</b>${/^[%％]/.test(o.unit || '') ? '' : ' '}${esc(o.unit || '')}` : '<b>無法計算</b>'}</bdi>${st.length ? `<button type="button" class="lk-sw" aria-expanded="${i === openO}">${i === openO ? '收起算式' : '看算式'}</button><div class="lk-step"><i>算式</i>${st.map((l, j) => `<div>${l}${j === st.length - 1 ? ` ＝ <b>${res}</b>` : ''}</div>`).join('')}</div>` : fin ? '' : `<div class="lk-step"><i>算式</i><div>${NA}</div></div>`}</div>`; }).join('');
-      const hit = notes.find((n) => n.fn(v)); noteEl.innerHTML = hit ? tx(hit.text) : '';
-    }
-    // 矮螢幕放不下時 fitCard 加 .lk-cpt2：算式收起來，點結果或「看算式」鈕展開，一次開一個
-    let openO = -1; const tog = (e) => { const d = e.target.closest('.lk-o'); if (!d || !el.classList.contains('lk-cpt2')) return; openO = openO === +d.dataset.i ? -1 : +d.dataset.i; draw(); outEl.querySelector(`.lk-o[data-i="${d.dataset.i}"] .lk-sw`)?.focus(); };
-    outEl.onclick = tog;
-    draw(); done();
-  },
   // 天平：{left, right, max, lv, rv, unit, even, heavyL, heavyR}
   balance(b, el, ctx, done) {
     const id = `lk-${ctx.uid}`;
@@ -229,7 +179,7 @@ function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const
 
 Object.assign(K, playCards({ tx, h, shuffle, seeIt })); // 情境任務、抓問題、先猜再看、排順序、調到剛好（playcards.js）
 
-export const KIND = { ...PLAY_KIND, talk: '對話', guess: '先猜猜看', compare: '圖解', cards: '圖解', flow: '圖解', sort: '分類小遊戲', timeline: '時間軸', calc: '互動小算盤', balance: '圖解', toggles: '圖解', text: '重點' };
+export const KIND = { ...PLAY_KIND, talk: '對話', guess: '先猜猜看', compare: '圖解', cards: '圖解', flow: '圖解', sort: '分類小遊戲', timeline: '時間軸', balance: '圖解', toggles: '圖解', text: '重點' };
 export const GATED = new Set(['talk', 'guess', 'sort', 'timeline', ...Object.keys(PLAY_KIND)]);
 export function mount(b, el, ctx, done) {
   if (b.title) el.append(h('h3', 'lk-h', esc(b.title)));
@@ -269,16 +219,6 @@ export function validate(id, L) {
       if (b.type === 'flow') { if (!(b.steps?.length >= 2) || b.steps.some((x) => !x.t)) at(i, 'flow 至少 2 步'); }
       if (b.type === 'sort') { const ks = new Set((b.bins || []).map((x) => x.k)); if (ks.size < 2 || !(b.items?.length >= 3) || b.items.some((x) => !ks.has(x.k))) at(i, 'sort 至少 2 籃 3 卡，卡的 k 要對到籃子'); }
       if (b.type === 'timeline') { if (!(b.events?.length >= 2) || b.events.some((x) => !x.y || !x.t || !x.d)) at(i, 'timeline 至少 2 點且有 y、t、d'); }
-      if (b.type === 'calc') { const modes = b.modes || [{ consts: {} }], names = [...(b.inputs || []).map((x) => x.k), ...Object.keys(modes[0].consts || {})];
-        if (!b.inputs?.length || !b.outputs?.length) at(i, 'calc 要有 inputs、outputs');
-        for (const x of b.inputs || []) if (!(x.min <= x.val && x.val <= x.max)) at(i, `輸入 ${x.k} 的 val 不在 min～max`);
-        for (const m of modes) if (Object.keys(m.consts || {}).join() !== Object.keys(modes[0].consts || {}).join()) at(i, '每個 mode 的 consts 名稱要一樣');
-        const v = Object.fromEntries(names.map((n) => [n, 1]));
-        for (const o of [...b.outputs, ...(b.bars || [])]) { const r = compile(o.f, names)(v); if (typeof r !== 'number') at(i, `算式 ${o.f} 沒算出數字`); }
-        for (const o of b.outputs) { if (!SIMPLE_F(o.f) && !o.steps?.length) at(i, `輸出「${o.label}」的算式有條件或 max/min，要寫 steps 顯示計算過程`);
-          for (const s of o.steps || []) for (const m of s.matchAll(/\{([^}|]+)(?:\|\d)?\}/g)) compile(m[1], names); }
-        for (const o of b.notes || []) compile(o.when, names);
-        for (const p of b.presets || []) for (const k of Object.keys(p.vals)) if (!names.includes(k)) at(i, `情境 ${p.label} 用到不存在的輸入 ${k}`); }
       if (b.type === 'balance') { if (!b.left || !b.right || !b.max || b.even == null || !b.heavyL || !b.heavyR) at(i, 'balance 欄位不齊'); }
       if (b.type === 'toggles') { if (!b.items?.length || !b.base || b.items.some((x) => !x.t || !(x.cut > 0) || !x.tip)) at(i, 'toggles 欄位不齊'); }
       if (b.type === 'text') { if (!b.paras?.length) at(i, 'text 要有 paras'); }

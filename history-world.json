@@ -1,7 +1,7 @@
 {
  "meta": {
   "version": 1,
-  "note": "華夏史國：區域＝時代、層與開放條件。notes 為 history-notes.json 的 id；req 為「區域:層」須先通過試煉。第一期只開前 3 區，其餘 5 區（隋唐、宋、遼金元、明、清）只在 history-map.js 畫成建設中。規劃見 06_設計稿/歷史國/規劃.md",
+  "note": "華夏史國：區域＝時代（先秦到清 8 區）、層與開放條件。notes 為 history-notes.json 的 id；req 為「區域:層」須先通過試煉。規劃見 06_設計稿/歷史國/規劃.md",
   "passRate": 0.8
  },
  "regions": [
@@ -33,6 +33,56 @@
     { "name": "外圍", "tier": 1, "req": ["qinhan:1"], "notes": ["h-wj-threek", "h-wj-jin", "h-wj-yongjia", "h-wj-nanbei"] },
     { "name": "內地", "tier": 2, "req": ["weijin:0"], "notes": ["h-wj-jiupin", "h-wj-xiaowen", "h-wj-juntian", "h-wj-jiangnan"] },
     { "name": "核心", "tier": 3, "req": ["weijin:1", "qinhan:2"], "notes": ["h-wj-xuanxue", "h-wj-buddhism", "h-wj-art", "h-wj-science"] }
+   ]
+  },
+  {
+   "id": "suitang",
+   "name": "長安盛都",
+   "domain": "隋唐：開放的盛世與轉折",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["weijin:1"], "notes": ["h-st-unify", "h-st-suifall", "h-st-zhenguan", "h-st-sansheng"] },
+    { "name": "內地", "tier": 2, "req": ["suitang:0"], "notes": ["h-st-keju", "h-st-changan", "h-st-wuzetian", "h-st-liangshui"] },
+    { "name": "核心", "tier": 3, "req": ["suitang:1", "weijin:2"], "notes": ["h-st-anshi", "h-st-buddhism", "h-st-silk", "h-st-poetry"] }
+   ]
+  },
+  {
+   "id": "song",
+   "name": "汴河市集",
+   "domain": "五代與宋：城市、商業與文人",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["suitang:1"], "notes": ["h-sg-wudai", "h-sg-taizu", "h-sg-chanyuan", "h-sg-wanganshi"] },
+    { "name": "內地", "tier": 2, "req": ["song:0"], "notes": ["h-sg-city", "h-sg-jiaozi", "h-sg-rice", "h-sg-shibo"] },
+    { "name": "核心", "tier": 3, "req": ["song:1", "suitang:2"], "notes": ["h-sg-invent", "h-sg-lixue", "h-sg-jingkang", "h-sg-art"] }
+   ]
+  },
+  {
+   "id": "yuan",
+   "name": "草原驛站",
+   "domain": "遼夏金元：草原與中原的交會",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["song:1"], "notes": ["h-yn-liao", "h-yn-xixia", "h-yn-jin", "h-yn-mongol"] },
+    { "name": "內地", "tier": 2, "req": ["yuan:0"], "notes": ["h-yn-kublai", "h-yn-xingsheng", "h-yn-yam", "h-yn-sideng"] },
+    { "name": "核心", "tier": 3, "req": ["yuan:1", "song:2"], "notes": ["h-yn-zaju", "h-yn-guo", "h-yn-polo", "h-yn-fall"] }
+   ]
+  },
+  {
+   "id": "ming",
+   "name": "寶船海港",
+   "domain": "明：皇權、海洋與市鎮",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["yuan:1"], "notes": ["h-mg-taizu", "h-mg-jingnan", "h-mg-neige", "h-mg-zhenghe"] },
+    { "name": "內地", "tier": 2, "req": ["ming:0"], "notes": ["h-mg-haijin", "h-mg-silver", "h-mg-zhang", "h-mg-jiangnan"] },
+    { "name": "核心", "tier": 3, "req": ["ming:1", "yuan:2"], "notes": ["h-mg-yangming", "h-mg-ricci", "h-mg-novel", "h-mg-fall"] }
+   ]
+  },
+  {
+   "id": "qing",
+   "name": "琉璃宮城",
+   "domain": "清：帝國盛衰與近代變局",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["ming:1"], "notes": ["h-qg-ruguan", "h-qg-kangxi", "h-qg-baqi", "h-qg-junji"] },
+    { "name": "內地", "tier": 2, "req": ["qing:0"], "notes": ["h-qg-tanding", "h-qg-frontier", "h-qg-siku", "h-qg-canton"] },
+    { "name": "核心", "tier": 3, "req": ["qing:1", "ming:2"], "notes": ["h-qg-opium", "h-qg-taiping", "h-qg-reform", "h-qg-xinhai"] }
    ]
   }
  ]

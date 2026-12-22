@@ -1,6 +1,6 @@
 // 華夏史國的像素地圖：引擎照 earth-map.js（俯視 3/4 視角、HD-2D 光影），介面相同（makeMap / TW / TH / LAYOUT / route / at）。
 // 8 區＝8 個時代，由北往南之字排列（先秦→清）；一條大河由北往南再向西出海，明的寶船海港在西南海灣。
-// 第一期只開放前 3 區；其餘 5 區（SOON）在地圖上照畫、一直蓋迷霧，標籤寫「建設中」，點了不會開面板（world.js 只認 W.regions）。
+// 8 區都開放學習；還沒通過開放條件的區蓋迷霧、名牌加鎖（world.js 依 history-world.json 判斷）。
 // ponytail: 繪圖引擎與 earth-map.js／world-map.js 各一份；三國地形與聚落完全不同，等真的要改引擎再抽共用
 
 import { lightPass } from './map-light.js';
@@ -8,8 +8,7 @@ export const TW = 48, TH = 72, T = 16; // 48×72 格，每格 16×16 像素 → 
 const CLOUDSH = [[250, 280, 150, 90], [560, 520, 160, 95], [200, 860, 150, 85], [470, 1010, 120, 70]]; // 雲影（像素 x, y, rx, ry）
 const W = TW * T, H = TH * T, K = T >> 1, AW = W >> 1, AH = H >> 1, N = AW * AH; // 美術點 2×2 像素，每格 8×8 個美術點
 export const LAYOUT = { xianqin:{ sx:14, sy:12 }, qinhan:{ sx:34, sy:11 }, weijin:{ sx:12, sy:27 }, suitang:{ sx:32, sy:27 },
-  song:{ sx:15, sy:42 }, yuan:{ sx:35, sy:42 }, ming:{ sx:14, sy:57 }, qing:{ sx:32, sy:58 } };
-const SOON = { suitang: '長安盛都', song: '汴河市集', yuan: '草原驛站', ming: '寶船海港', qing: '琉璃宮城' }; // 建設中的 5 區（第二期起開放）
+  song:{ sx:15, sy:42 }, yuan:{ sx:35, sy:42 }, ming:{ sx:9, sy:58 }, qing:{ sx:32, sy:58 } };
 const ISLES = []; // 史國沒有演武島
 const IDS = Object.keys(LAYOUT), MAIN = IDS.filter((k) => !ISLES.includes(k));
 const ROADS = [['xianqin','qinhan'],['xianqin','weijin'],['qinhan','suitang'],['weijin','suitang'],['weijin','song'],['suitang','yuan'],['song','yuan'],['song','ming'],['yuan','qing'],['ming','qing']];
@@ -18,6 +17,7 @@ const BLOBS = [[24, 35, 20, 30], [23, 11, 18, 8], [24, 60, 17, 8], [12, 40, 9, 1
 // 大河：由北往南穿過大陸中央，在宋與明之間轉向西出海（格座標折線）
 const RIVER = [[24, 1], [23.5, 7], [22, 14], [23, 20], [22.5, 30], [24, 36], [23, 44], [20, 48.5], [12, 49.5], [5, 49], [-1, 49.5]];
 const BAYC = [4.6, 59]; // 寶船海港的海灣中心 // 揭露海港的海灣中心
+const standX = (id) => (id === 'ming' ? 62 : -40); // 勇者站的位置（相對區域中心）：寶船左邊是海，站右邊的岸上
 const ax0 = (id) => LAYOUT[id].sx * T + 8, ay0 = (id) => LAYOUT[id].sy * T + 8; // 區域中心（像素）
 
 const hash = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
@@ -219,7 +219,7 @@ const HOUSES = {
   suitang: [[-80, -20, 22, CINN], [-74, 30, 20, TILE], [78, -18, 22, CINN], [74, 32, 20, TILE]],
   song: [[-76, -16, 20, TILE], [-70, 30, 20, TILE], [74, 28, 20, S.wd]],
   yuan: [],
-  ming: [[64, -20, 20, TILE], [70, 26, 20, TILE]],
+  ming: [[86, -22, 20, TILE], [98, 38, 20, TILE]],
   qing: [[-80, 26, 22, S.ro], [80, 26, 22, S.ro]],
 };
 (() => {
@@ -238,7 +238,7 @@ const HOUSES = {
   { const [x, y] = P0('song'); SET.song.anim.push((f) => smoke(x - 82, y - 40, f)); put('song', y + 44, () => sign(x + 30, y + 44, CINN[3])); }
   { const [x, y] = P0('yuan'); [[-70, -10], [-60, 30], [64, -6], [72, 34], [0, 52]].forEach(([dx, dy], k) => put('yuan', y + dy, () => yurt(x + dx, y + dy, k % 2 ? WH : '#ece0c8'), [x + dx - 10, y + dy - 14, x + dx + 10, y + dy]));
     SET.yuan.anim.push((f) => { flag(x - 40, y + 20, f, '#3a6ac8', 14); flag(x + 40, y + 24, f + 1, GOLD, 14); }); }
-  { const [x, y] = P0('ming'); SET.ming.anim.push((f) => { boat(BAYC[0] * T - 8, BAYC[1] * T, f, '#e8d8b8'); boat(BAYC[0] * T + 22, BAYC[1] * T + 22, f + 1, '#d8c8a8'); }); }
+  { const [x, y] = P0('ming'); SET.ming.anim.push((f) => { boat(BAYC[0] * T - 46, BAYC[1] * T + 4, f, '#e8d8b8'); boat(BAYC[0] * T - 24, BAYC[1] * T + 38, f + 1, '#d8c8a8'); }); }
   { const [x, y] = P0('qing'); put('qing', y + 48, () => paifang(x, y + 48), [x - 16, y + 28, x + 16, y + 48]); }
 })();
 
@@ -252,6 +252,9 @@ for (const [a, b] of ROADS) { const A = [ax0(a), ay0(a)], B = [ax0(b), ay0(b)], 
   for (let t = 0; t <= 1; t += 1 / len) { const u = 1 - t, x = u * u * A[0] + 2 * u * t * cx + t * t * B[0], y = u * u * A[1] + 2 * u * t * cy + t * t * B[1]; const i = cellAt(x | 0, y | 0);
     if (i < 0 || REG[i] < 0 || WAT[i] === 2) continue; ROADPTS.push([x, y, WAT[i] === 1 || WAT[i] === 3]); } }
 for (const [x, y] of ROADPTS) occ(x - 4, y - 4, x + 4, y + 4);
+// 勇者找路用的 4×4 像素格：RD＝土路、BLD＝聚落建物（buildStatic 畫剪影時填）
+const GW = W >> 2, GH = H >> 2, RD = new Uint8Array(GW * GH), BLD = new Uint8Array(GW * GH);
+for (const [x, y] of ROADPTS) RD[(y >> 2) * GW + (x >> 2)] = 1;
 
 // ---- 樹與小物：在格點上撒，依區域決定種類與密度 ----
 const DECOR = [];
@@ -326,7 +329,7 @@ function buildStatic() {
   const mk = document.createElement('canvas'); mk.width = W; mk.height = H; g = mk.getContext('2d', { willReadFrequently: true });
   IDS.forEach((id, r) => { g.clearRect(0, 0, W, H); SET[id].st.forEach((o) => o.d()); SET[id].anim.forEach((a) => a(0));
     const X0 = Math.max(0, ax0(id) - 160), Y0 = Math.max(0, ay0(id) - 130), w = Math.min(W, ax0(id) + 160) - X0, h = Math.min(H, ay0(id) + 100) - Y0, d = g.getImageData(X0, Y0, w, h).data;
-    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 90 || d[((y + 1) * w + x + 1) * 4 + 3] > 90) { const i = cellAt(X0 + x, Y0 + y); if (i >= 0) OWN[i] = r; } });
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 90 || d[((y + 1) * w + x + 1) * 4 + 3] > 90) { const i = cellAt(X0 + x, Y0 + y); if (i >= 0) { OWN[i] = r; BLD[((Y0 + y) >> 2) * GW + ((X0 + x) >> 2)] = 1; } } });
   // 迷霧雜訊：一次算好
   FOGN = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i % AW, y = (i / AW) | 0; FOGN[i] = fbm(x / 1.6 + 300, y / 1.6); }
   LMK = lmMask();
@@ -340,29 +343,28 @@ function hero(x, y, bob) { y -= bob; shadow(x + 1, y + 1, 7, 2);
   rect(x + 8, y - 22, 1, 14, '#d8dce8'); rect(x + 7, y - 9, 3, 1, GOLD); }
 function mark(x, y) { rect(x - 5, y - 20, 11, 21, BLK); rect(x - 4, y - 19, 9, 12, GOLD); rect(x - 4, y - 5, 9, 4, GOLD); rect(x - 2, y - 17, 4, 8, '#fff3b0'); rect(x - 2, y - 4, 4, 2, '#fff3b0'); }
 
-// ---- 勇者換區路線（finH）：沿道路找區域間最少段數的路，每段取跟上面土路同一條曲線；沒有陸路（外海小島）就直線過海。
+// ---- 勇者換區路線（finJ）：在 4×4 像素格上找最便宜的路（Dial 演算法）：土路 1、草地 8、海 9（畫成坐船）、河湖 20（盡量走橋）、
+// 建物腳下和名牌會蓋到勇者的地方 +60、沒開放的區 +6。起訖都是勇者平常站的位置（區域中心 standX,+22），
+// 不再從區中心出發穿過城塞屋頂、也不會一路被名牌蓋住（finH3 待人工）。avoid＝名牌在地圖上的範圍 [x0,y0,x1,y1]（像素，world.js 依螢幕量）。
 // 回傳勇者腳下的點 [x, y, 在海上]，約 1 像素一點；在海上那段由 draw 畫成小船
-// can(id)＝這區能不能路過（例如已開放）：先找只經過能路過的區的路，找不到再不限
-export function route(a, b, can = () => true) {
+export function route(a, b, can = () => true, avoid = []) {
   if (!LAYOUT[a] || !LAYOUT[b] || a === b) return [];
-  const bfs = (ok) => { const prev = { [a]: null }, q = [a];
-    while (q.length) { const x = q.shift(); for (const [p, r] of ROADS) { const y = p === x ? r : r === x ? p : null; if (y && !(y in prev) && (y === b || ok(y))) { prev[y] = x; q.push(y); } } }
-    return prev; };
-  let prev = bfs(can); if (!(b in prev)) prev = bfs(() => true);
-  const hops = []; if (b in prev) for (let x = b; x; x = prev[x]) hops.unshift(x); else hops.push(a, b);
+  const n = GW * GH, C = new Uint8Array(n), p0 = [ax0(a) + standX(a), ay0(a) + 22], p1 = [ax0(b) + standX(b), ay0(b) + 22];
+  for (let j = 0; j < n; j++) { const x = (j % GW) * 4 + 2, y = ((j / GW) | 0) * 4 + 2, i = cellAt(x, y), r = REG[i], sea = r < 0 || WAT[i] === 2;
+    C[j] = (RD[j] ? 1 : sea ? 9 : WAT[i] ? 20 : 8) + (BLD[j] || avoid.some(([x0, y0, x1, y1]) => x > x0 - 9 && x < x1 + 7 && y > y0 && y < y1 + 29) ? 60 : 0)
+      + (!sea && IDS[r] !== a && IDS[r] !== b && !can(IDS[r]) ? 6 : 0); }
+  const s = (p0[1] >> 2) * GW + (p0[0] >> 2), e = (p1[1] >> 2) * GW + (p1[0] >> 2), D = new Int32Array(n).fill(2e9), P = new Int32Array(n).fill(-1), Q = [[s]]; D[s] = 0;
+  done: for (let d = 0; d < Q.length; d++) for (const j of Q[d] || []) { if (D[j] !== d) continue; if (j === e) break done;
+    const x = j % GW, y = (j / GW) | 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy, k = Y * GW + X; if ((!dx && !dy) || X < 0 || Y < 0 || X >= GW || Y >= GH) continue;
+      const nd = d + C[k] * (dx && dy ? 14 : 10); if (nd < D[k]) { D[k] = nd; P[k] = j; (Q[nd] ||= []).push(k); } } }
+  const c = []; for (let j = e; j >= 0; j = P[j]) c.unshift([(j % GW) * 4 + 2, ((j / GW) | 0) * 4 + 2]); c[0] = p0; c[c.length - 1] = p1;
+  // 格子路線鋸齒：前後各 2 格平均一次；再補成約 1 像素一點。海上的點放三份：船慢一點，看得出在坐船
+  const sm = c.map((q, k) => { if (!k || k === c.length - 1) return q; const w = c.slice(Math.max(0, k - 2), k + 3); return [w.reduce((t, v) => t + v[0], 0) / w.length, w.reduce((t, v) => t + v[1], 0) / w.length]; });
   const out = [];
-  for (let k = 1; k < hops.length; k++) {
-    const fw = ROADS.some(([p, r]) => p === hops[k - 1] && r === hops[k]), [s0, s1] = fw ? [hops[k - 1], hops[k]] : [hops[k], hops[k - 1]];
-    const A = [ax0(s0), ay0(s0)], B = [ax0(s1), ay0(s1)], dx = B[0] - A[0], dy = B[1] - A[1], len = Math.hypot(dx, dy);
-    const road = fw || ROADS.some(([p, r]) => p === s0 && r === s1), bend = road ? (hash(A[0], B[1]) - 0.5) * 0.5 : 0;
-    const cx = (A[0] + B[0]) / 2 - dy * bend, cy = (A[1] + B[1]) / 2 + dx * bend, seg = [];
-    for (let t = 0; t <= 1; t += 1 / len) { const u = 1 - t, x = u * u * A[0] + 2 * u * t * cx + t * t * B[0], y = u * u * A[1] + 2 * u * t * cy + t * t * B[1], i = cellAt(x | 0, y | 0);
-      const sea = i < 0 || REG[i] < 0 || WAT[i] === 2; for (let n = sea ? 3 : 1; n--;) seg.push([x, y, sea]); } // 海上的點放三份：船慢一點，看得出在坐船
-    out.push(...(fw ? seg : seg.reverse()));
-  }
-  // 中段踩在土路上；只在頭尾約 60 點內漸變到勇者平常站的位置（區域中心 -40,+22），不再整條平移跟土路差一段（finH3）
-  out.forEach((p, j) => { const w = Math.max(0, 1 - j / 60, 1 - (out.length - 1 - j) / 60); p[0] -= 40 * w; p[1] += 22 * w; });
-  return out;
+  for (let k = 1; k < sm.length; k++) { const [x0, y0] = sm[k - 1], [x1, y1] = sm[k], L = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
+    for (let t = 0; t < L; t++) { const x = x0 + (x1 - x0) * t / L, y = y0 + (y1 - y0) * t / L, i = cellAt(x | 0, y | 0), sea = i < 0 || REG[i] < 0 || WAT[i] === 2; for (let m = sea ? 3 : 1; m--;) out.push([x, y, sea]); } }
+  out.push([...p1, false]); return out;
 }
 
 export function makeMap(canvas) {
@@ -408,9 +410,6 @@ export function makeMap(canvas) {
         for (let c = 0; c < 3; c++) { let v = d[p + c] + (L - d[p + c]) * ds; v = v * (1 - dk) + FOGC[c] * dk; d[p + c] = v * (1 - w) + MISTC[c] * w; } } }
     g.putImageData(img, 0, 0);
   }
-  // 建設中的區域：標籤直接掛在地圖外框上（world.js 只替 W.regions 畫標籤），不帶 data-id，點了不會開面板
-  const wrap = canvas.parentElement; if (wrap) for (const [id, name] of Object.entries(SOON)) { const t = document.createElement('div'); t.className = 'tag lock soon';
-    t.style.left = ax0(id) / W * 100 + '%'; t.style.top = (ay0(id) + 28) / H * 100 + '%'; t.innerHTML = `<i class="lk" aria-hidden="true"></i>${name}<br><small style="font-size:.82em;opacity:.85">建設中</small>`; t.setAttribute('aria-hidden', 'true'); wrap.appendChild(t); }
   return {
     draw({ open, marks, hero: heroId, frame, walk }) { // walk＝換區走路中的位置 { x, y, sea, step }
       const k = JSON.stringify(open); if (k !== key) { key = k; buildBase(open); }
@@ -419,7 +418,7 @@ export function makeMap(canvas) {
       const bob = frame % 2;
       for (const id of marks) if (LAYOUT[id]) mark(ax0(id) + 26, TOPY[id] - 4 - bob);
       if (walk) { const X = Math.round(walk.x), Y = Math.round(walk.y); if (walk.sea) { boat(X + 2, Y + 2, walk.step); hero(X - 4, Y - 2, 0); } else hero(X, Y, walk.step % 2 * 2); }
-      else { const hid = LAYOUT[heroId] ? heroId : 'xianqin'; hero(ax0(hid) - 40, ay0(hid) + 22, bob); }
+      else { const hid = LAYOUT[heroId] ? heroId : 'xianqin'; hero(ax0(hid) + standX(hid), ay0(hid) + 22, bob); }
       present();
     },
     regionAt(clientX, clientY) { const b = canvas.getBoundingClientRect(); const i = cellAt(Math.floor((clientX - b.left) / b.width * W), Math.floor((clientY - b.top) / b.height * H)); return i < 0 || OWN[i] < 0 ? null : IDS[OWN[i]]; },
