@@ -124,7 +124,7 @@ async function disablePush() {
 const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => ymd(new Date());
 const yesterday = () => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); };
-const dailyGoal = () => (store.settings && store.settings.dailyGoal) || 20;
+const dailyGoal = () => +store.settings?.dailyGoal || 20; // 轉數字：進度檔可能來自匯入或雲端，會直接放進畫面
 // 顯示用的連續天數：最後達標日是今天或昨天才還活著，否則歸 0
 function liveStreak() {
   const s = store.streak; if (!s || !s.lastDate) return 0;
@@ -891,7 +891,7 @@ function stats() {
   setNav('stats');
   const s = progressStats(DATA.questions, store.q);
   const cover = s.total ? Math.round((s.practiced / s.total) * 1000) / 10 : 0;
-  const rec = store.recent || [];
+  const rec = Array.isArray(store.recent) ? store.recent : [];
   const recAcc = rec.length ? Math.round((rec.reduce((a, b) => a + b, 0) / rec.length) * 1000) / 10 : null;
   // 各章節（範圍）正確率與掌握度
   const byCh = new Map();
@@ -924,13 +924,13 @@ function stats() {
   const days14 = [];
   for (let i = 13; i >= 0; i--) { const d = new Date(today() + 'T00:00:00'); d.setDate(d.getDate() - i); days14.push(ymd(d)); }
   const hist = store.history || {};
-  const maxA = Math.max(1, ...days14.map((d) => (hist[d] && hist[d].a) || 0));
+  const maxA = Math.max(1, ...days14.map((d) => +hist[d]?.a || 0));
   const bars = days14.map((d) => {
-    const a = (hist[d] && hist[d].a) || 0;
+    const a = +hist[d]?.a || 0;
     const p = a ? Math.max(4, Math.round((a / maxA) * 100)) : 0;
     return `<div class="tcol${a ? '' : ' zero'}" title="${d}：${a} 題" style="--p:${p}">${a ? `<span class="tnum">${a}</span>` : ''}<div class="bar"></div></div>`;
   }).join('');
-  const noTrend = days14.every((d) => !((hist[d] && hist[d].a) || 0));
+  const noTrend = days14.every((d) => !+hist[d]?.a);
   view.innerHTML = `
     <section class="card stats">
       <div class="stats-grid"><div>
@@ -1001,7 +1001,7 @@ function settings() {
       </div><div class="set-sec">
       <h3>${SYNC_URL ? '同步碼' : '換裝置'}</h3>
       <p class="muted">${SYNC_URL
-        ? '練習紀錄會自動存一份到雲端。換裝置時，先在舊裝置打開這一頁，再到新裝置輸入這組碼，就能接著練。兩個國家的地圖進度也跟著這組碼同步。'
+        ? '練習紀錄會自動存一份到雲端。換裝置時，先在舊裝置打開這一頁，再到新裝置輸入這組碼，就能接著練。各國的地圖進度也跟著這組碼同步。'
         : EARTH ? '淨零碳演武島的紀錄只存在這台裝置，換裝置請用這一頁的「匯出進度」和「匯入進度」搬過去。地圖進度可以用同步碼同步，在首頁右上角的「說明與設定」裡。' : '目前沒有開放雲端同步，換裝置請用這一頁的「匯出進度」和「匯入進度」搬過去。'}</p>
       ${SYNC_URL ? `<p class="code" id="code">${esc(store.syncCode)}</p>
       <label>輸入另一台裝置的同步碼
@@ -1039,7 +1039,7 @@ function settings() {
       insBtn.disabled = true;
       insBtn.textContent = '由瀏覽器選單安裝';
       insMsg.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
-        ? '（iPhone:Safari 分享鈕 → 加入主畫面）'
+        ? '（iPhone：Safari 分享鈕 → 加入主畫面）'
         : '（Chrome ⋮ 選單 → 安裝應用程式 / 加到主畫面）';
     }
   }
@@ -1215,5 +1215,9 @@ async function boot() {
   drawTitle();
   document.addEventListener('visibilitychange', () => { if (document.hidden) pushSync({ keepalive: true }); }); // checkpoint:切走/關頁前 flush
   home();
+  // 附圖題的圖先在背景抓好（sw.js 會存），離線練習也看得到
+  if (self.caches && !navigator.connection?.saveData) setTimeout(async () => {
+    for (const u of new Set(DATA.questions.map((q) => q.image).filter(Boolean))) if (!(await caches.match(new URL(u, location).href))) await fetch(u).catch(() => {});
+  }, 8000);
 }
 boot();

@@ -162,13 +162,13 @@ function showMap() {
   });
   if (PORT) { const P = MAP.tagPos(PORT.id), t = document.createElement('div'); t.className = 'tag' + (selId === PORT.id ? ' sel' : ''); t.dataset.id = PORT.id;
     t.style.left = P.left + '%'; t.style.top = P.top + '%'; t.textContent = PORT.name; t.setAttribute('aria-hidden', 'true'); wrap.appendChild(t); }
-  document.querySelectorAll('.rlist button').forEach((b) => (b.onclick = () => openSheet(b.dataset.id)));
+  document.querySelectorAll('.rlist button').forEach((b) => (b.onclick = (e) => { openSheet(b.dataset.id); if (!e.detail) $('#sh-x').focus(); })); // e.detail 0＝鍵盤按的：焦點移進區域面板
   // 名稱標籤不接滑鼠事件，點在標籤上也算點那一區（小島標籤會超出陸地，驗收 2026-12-01 協定燈塔島）
   const tagAt = (x, y) => [...wrap.querySelectorAll('.tag')].find((t) => { const b = t.getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; })?.dataset.id;
   cv.onclick = (e) => { if (dragged) { dragged = false; return; } const id = tagAt(e.clientX, e.clientY) || MAP.regionAt(e.clientX, e.clientY); if (id && (id === PORT?.id || W.regions.some((r) => r.id === id))) openSheet(id); };
   $('#go').onclick = () => { if (na) na.r && na.r.id !== ST.cur ? walkTo(na.r.id, () => run(na)) : run(na); }; // 要換區就先走過去
   if ($('#rv')) $('#rv').onclick = () => run({ kind: 'review' });
-  $('#book').onclick = () => book(); setTimeout(preNpc, 1500);
+  $('#book').onclick = () => book();
   $('#reset').onclick = () => { if (confirm(`確定要清除${CFG.name}的全部進度嗎？清除後無法復原，${CC === 'ai' ? '演武島的紀錄' : '其他國的進度'}不受影響。`)) { ST.notes = {}; ST.passed = {}; ST.rv = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
   drawMap();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { frame++; drawMap(); }, 450);
@@ -210,7 +210,7 @@ function openSheet(id) {
   $('#sh-body').querySelectorAll('button.trial').forEach((b) => b.onclick = () => { if (!b.disabled) goRun({ kind:'trial', r, i:+b.dataset.i }); });
   $('#sheet').classList.add('on');
 }
-function bindSheetX() { $('#sh-x').onclick = () => { selId = null; $('#sheet').classList.remove('on'); document.querySelectorAll('.tag, .rlist button').forEach((t) => t.classList.remove('sel')); }; }
+function bindSheetX() { $('#sh-x').onclick = () => { document.querySelector('.rlist button.sel')?.focus({ preventScroll: true }); selId = null; $('#sheet').classList.remove('on'); document.querySelectorAll('.tag, .rlist button').forEach((t) => t.classList.remove('sel')); }; }
 // 官方課程在 Claude Academy（academy.claude.com，舊站 Skilljar 2026-12 關閉）。本站只放連結、不抄課程內容；
 // 課程項目的第二格是 slug（接在 academy 網址後）或完整 https 網址；cert 可帶 tag／desc／all 換掉 Claude 專用文案（協定燈塔島用）。
 // 完成徽章由官方發放，本站無法代為登錄，所以不做打勾，進度看官方頁。
@@ -252,7 +252,7 @@ function walkTo(id, then) {
 // ---- 收藏冊（finH）：每區一頁，熟練的卡彩色、待複習／褪色有標記、還沒學的是剪影；點學過的卡回看那則 ----
 const learnedIds = (regs) => regs.flatMap((r) => r.layers.flatMap((l) => l.notes)).filter((id) => ST.notes[id]);
 const bookCnt = (regs) => `${learnedIds(regs).length}／${regs.reduce((a, r) => a + r.layers.reduce((b, l) => b + l.notes.length, 0), 0)}`;
-// 收藏冊頁首 NPC 頭像先預載（finH2：快取冷的時候剛開收藏冊只看到空框），地圖畫好後閒置時抓一次
+// 收藏冊頁首 NPC 頭像先預載（finH2：快取冷的時候剛開收藏冊只看到空框），第一次操作時抓一次（wake）
 let npcPre = false;
 const preNpc = () => { if (npcPre) return; npcPre = true; W.regions.forEach((r) => { new Image().src = `assets/stage/npc-${r.id}.webp`; }); };
 let bookAt = null, BACK = null; // BACK：從收藏冊點卡回看時記那區，回看頁的「回收藏冊」帶回那頁（finH2）
@@ -298,15 +298,15 @@ async function run(a) {
   if (a.r && !a.stay) { ST.cur = a.r.id; save(); }
   leaveMap();
   if (!POOL || !lsDone) { $('#view').innerHTML = '<p class="loading">題目載入中…</p>';
-    try { await Promise.all([poolReady, lsReady]); } catch { $('#view').innerHTML = '<p class="loading">題目載入失敗，請重新整理。</p>'; return; } }
+    try { await Promise.all([loadPool(), lsReady]); } catch { $('#view').innerHTML = '<p class="loading">題目載入失敗，請重新整理。</p>'; return; } }
   a.kind === 'review' ? review() : a.kind === 'lesson' ? lesson(a.r, a.i, a.id) : trial(a.r, a.i);
 }
 
-// ---- 題目卡（小檢查與試煉共用）：答完一定顯示解析 ----
-function qHtml(q, ghost) { // ghost：把解析先隱形排進去撐版，作答前後版面一樣大（小檢查卡用，才能依空間放大字級）
-  const gh = ghost ? `<div class="fb ghost" aria-hidden="true"><div class="res">答錯了，正解是 (A)</div>${q.explanation ? formatExp(q.explanation) : ''}</div>` : '';
-  return `<div class="qwrap${q.image ? ' qimg' : ''}"><p class="q">${esc(q.question)}</p>${q.image ? `<img src="${esc(q.image)}" alt="題目附圖">` : ''}
-    <div class="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">(${'ABCD'[k]}) ${esc(o)}</button>`).join('')}</div><div id="fbx"><div class="fb-ph">${gh}<span class="fb-ph-t">點選答案，再按「確認答案」，解析會顯示在這裡。</span></div></div></div>`;
+// ---- 題目卡（小檢查、試煉、複習共用）：答完一定顯示解析 ----
+function qHtml(q) { // .ghost：把解析先隱形排進去撐版，作答前後版面一樣大，才能依空間放大字級
+  const gh = `<div class="fb ghost" aria-hidden="true"><div class="res">答錯了，正解是 (A)</div>${q.explanation ? formatExp(q.explanation) : ''}</div>`;
+  return `<div id="lkb" class="lk-fit"><div class="qwrap${q.image ? ' qimg' : ''}"><p class="q">${esc(q.question)}</p>${q.image ? `<img src="${esc(q.image)}" alt="題目附圖">` : ''}
+    <div class="opts">${q.options.map((o, k) => `<button class="opt" data-k="${k}">(${'ABCD'[k]}) ${esc(o)}</button>`).join('')}</div><div id="fbx"><div class="fb-ph">${gh}<span class="fb-ph-t">點選答案，再按「確認答案」，解析會顯示在這裡。</span></div></div></div></div>`;
 }
 // 作答兩步（v127，使用者點錯選項被直接判錯）：點選項＝選取（可改選），按「確認答案」（下方按鈕列的 #next）才判對錯。
 // 鍵盤：數字鍵 1～4 或方向鍵選、Enter 確認。回傳 { done, confirm }，呼叫端的 #next 在還沒確認時改呼叫 confirm()
@@ -339,7 +339,8 @@ function page({ title, dots = '', main, nav, side = '', guard = null }) {
     <div class="lgrid"><div class="lmain"><div class="card win" id="card">${main}</div><div class="nav">${nav}</div></div></div>
     ${side ? `<aside class="lside win" id="lside" aria-label="這一則的大綱與進度" hidden>${side}</aside>` : ''}`;
   $('#back').onclick = backTo;
-  { const cd = $('#card'); $('.nav').insertAdjacentHTML('afterbegin', '<div class="scrollcue" aria-hidden="true">▼ 往下還有內容</div>'); cd.onscroll = cue; } // 提示放在卡片外（按鈕列上方的空條），不蓋內容
+  { const cd = $('#card'); cd.tabIndex = -1; cd.focus({ preventScroll: true }); // 換卡後焦點留在新卡，鍵盤不用從網頁最上面重新 Tab
+    $('.nav').insertAdjacentHTML('afterbegin', '<div class="scrollcue" aria-hidden="true">▼ 往下還有內容</div>'); cd.onscroll = cue; cue(); } // 提示放在卡片外（按鈕列上方的空條），不蓋內容
   const pb = $('#prog'), ls = $('#lside');
   if (pb) {
     const set = (on) => { ls.hidden = !on; pb.setAttribute('aria-expanded', on); };
@@ -353,7 +354,7 @@ function page({ title, dots = '', main, nav, side = '', guard = null }) {
 function layerSide(r, i, curId) {
   const L = r.layers[i];
   return `<section><h3>${esc(r.name)}　${esc(L.name)}</h3><ul class="olist">${L.notes.map((nid) => { const s = noteSt(nid, r, i);
-    return `<li><span class="it ${nid === curId ? 'cur' : s === 'new' ? 'dim' : ''}"><span class="ic ${''}" style="flex:none">${{ ok:'✓', fade:'✓', rv:'↻', new:'', lock:'' }[s]}</span>${esc(KN.get(nid).title)}</span></li>`; }).join('')}</ul></section>`;
+    return `<li><span class="it ${nid === curId ? 'cur' : s === 'new' ? 'dim' : ''}"><span class="ic" style="flex:none">${{ ok:'✓', fade:'✓', rv:'↻', new:'', lock:'' }[s]}</span>${esc(KN.get(nid).title)}</span></li>`; }).join('')}</ul></section>`;
 }
 
 // ---- 畫面：學一則知識點（滑卡）----
@@ -479,6 +480,12 @@ function fitCard0(shrinkOnly) { // shrinkOnly：作答後內容變長時只往�
   set(best[0]);
 }
 let fitObs = null, fitRaf = 0;
+// 進卡排一次字級；作答、展開、換提示後內容會變長：只往小調，保證不出現卡內捲動
+function watchFit() {
+  fitCardSettled(); fitObs?.disconnect(); fitObs = null; const b = $('#lkb'); if (!b) return;
+  fitObs = new MutationObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => { const k = $('#lkb'); if (k) fitCard(!k.classList.contains('solved')); }); }); // 換卡瞬間 #lkb 已不在就跳過
+  fitObs.observe(b, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+}
 let fitT = 0; addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(fitCardSettled, 150); });
 // 大螢幕的放大比例（跟 fitCard 字級上限同一個式子）給 CSS 用：系統介面跟著內容一起放大
 const setScale = () => document.documentElement.style.setProperty('--s', Math.max(1, Math.min(innerWidth / 1500, innerHeight / 800)).toFixed(3));
@@ -536,7 +543,6 @@ function lesson(r, i, id, plain = false) {
   }
   cards = groups.map((g, j) => ({ kind: groups.length > 1 ? `閱讀 ${j + 1}/${groups.length}` : '閱讀', html: wide ? `<div class="flow" style="height:${H}px">${g.join('')}</div>` : g.join('') }));
   }
-  const refs = '', refAt = -1;
   qs.forEach((q, j) => cards.push({ kind:`小檢查 ${j + 1}/${qs.length}`, chk:true, q }));
   if (!qs.length) cards.push({ kind:'小檢查', html:'<p>這則目前沒有對應的題目，讀完就算學過。</p>' });
   let at = 0; const wrongQ = [], answered = new Set(), cleared = new Set(); // cleared：互動卡已完成（對話講完、猜題答完…）
@@ -562,18 +568,15 @@ function lesson(r, i, id, plain = false) {
       const can = !x.chk || answered.has(j) || j <= at, cls = j === at ? 'cur' : j > at ? 'dim' : '';
       return `<li>${can && j !== at ? `<button data-j="${j}" class="${cls}">${esc(x.kind)}</button>` : `<span class="it ${cls}">${esc(x.kind)}</span>`}</li>`; }).join('')}</ul></section>`;
     page({ title: n.title, dots: cards.map((_, j) => `<i class="${j === at ? 'on' : j < at ? 'done' : ''}"></i>`).join(''),
-      main: `<div style="display:flex;align-items:flex-start;gap:10px"><span class="kind ${c.pit ? 'pit' : ''} ${c.chk ? 'chk' : ''}">${esc(c.kind)}</span>${at === 0 ? modeBtn : ''}</div>${c.q ? `<div id="lkb" class="lk-fit">${qHtml(c.q, true)}</div>` : c.blk || c.fn ? `<div id="lkb" class="lk-fit"${c.blk && GROW.has(c.blk.type) || c.fn ? ' data-grow="1"' : ''}></div>` : LK ? `<div class="lk-fit">${c.html}</div>` : c.html}${at === refAt ? refs : ''}`,
+      main: `<div style="display:flex;align-items:flex-start;gap:10px"><span class="kind ${c.pit ? 'pit' : ''} ${c.chk ? 'chk' : ''}">${esc(c.kind)}</span>${at === 0 ? modeBtn : ''}</div>${c.q ? qHtml(c.q) : c.blk || c.fn ? `<div id="lkb" class="lk-fit"${c.blk && GROW.has(c.blk.type) || c.fn ? ' data-grow="1"' : ''}></div>` : LK ? `<div class="lk-fit">${c.html}</div>` : c.html}`,
       nav: `<button class="pbtn sec" id="prev" ${at === 0 ? 'disabled' : ''}>上一張</button>
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
-    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=140').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
+    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=141').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
     if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
-    fitCardSettled();
-    fitObs?.disconnect(); fitObs = null; // 作答、展開、換提示後內容會變長：只往小調，保證不出現卡內捲動
-    if ($('#lkb')) { fitObs = new MutationObserver(() => { cancelAnimationFrame(fitRaf); fitRaf = requestAnimationFrame(() => { const k = $('#lkb'); if (k) fitCard(!k.classList.contains('solved')); }); }); // 換卡瞬間 #lkb 已不在就跳過（驗收第 3 輪前自查：曾偶發 classList of null）
-      fitObs.observe($('#lkb'), { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] }); }
+    watchFit();
     $('#prev').onclick = () => { if (at > 0) { at--; draw(); } };
     $('#next').onclick = () => { if (qc && !qc.done()) return qc.confirm(); if (last) finish(); else { at++; draw(); } };
     document.querySelectorAll('.lside button[data-j]').forEach((b) => (b.onclick = () => { at = +b.dataset.j; draw(); }));
@@ -609,6 +612,7 @@ function trial(r, i) {
       side: `<section><h3>試煉進度</h3><p style="margin:0 0 8px">答對 ${right} 題，要答對 ${need()} 題才通過（${Math.round(W.meta.passRate * 100)}%）。</p>
         <ul class="olist">${picks.map((_, j) => `<li><span class="it ${j === at ? 'cur' : j > at ? 'dim' : ''}">第 ${j + 1} 題　${res[j] === true ? '答對' : res[j] === false ? '答錯' : j === at ? '作答中' : ''}</span></li>`).join('')}</ul></section>` });
     const qc = bindQ(q, (ok) => { res[at] = ok; if (ok) right++; else { missed.add(owner.get(q.id)); wrongQ.push(q); } });
+    watchFit();
     $('#next').onclick = () => { if (!qc.done()) return qc.confirm(); if (at < picks.length - 1) { at++; draw(); } else done(); };
   };
   const done = () => {
@@ -645,11 +649,12 @@ function review() {
     const v = list[at];
     page({ title: '複習',
       dots: list.map((_, j) => `<i class="${j === at ? 'on' : res[j] === true ? 'ok' : res[j] === false ? 'bad' : ''}"></i>`).join(''),
-      main: `<span class="kind chk">複習 ${at + 1}/${list.length}</span><span class="rv-from">${v.fade ? '褪色的知識點・' : ''}出自「${esc(KN.get(v.n)?.title || '')}」</span>${qHtml(v.Q)}`,
+      main: `<div class="rv-head"><span class="kind chk">複習 ${at + 1}/${list.length}</span><span class="rv-from">${v.fade ? '褪色的知識點・' : ''}出自「${esc(KN.get(v.n)?.title || '')}」</span></div>${qHtml(v.Q)}`,
       nav: `<button class="pbtn" id="next" disabled>${at === list.length - 1 ? '看結果' : '下一題'}</button>`,
       side: `<section><h3>複習進度</h3><p style="margin:0 0 8px">答對就從清單拿掉；答錯的留著，下次再答。</p>
         <ul class="olist">${list.map((x, j) => `<li><span class="it ${j === at ? 'cur' : j > at ? 'dim' : ''}">第 ${j + 1} 題　${res[j] === true ? '答對' : res[j] === false ? '答錯' : j === at ? '作答中' : ''}</span></li>`).join('')}</ul></section>` });
     const qc = bindQ(v.Q, (ok) => { res[at] = ok; if (ok) right++; if (v.fade) { if (ok) fadeUp(ST, v.n); else rvAdd(ST, v.Q.id, v.n); save(); } });
+    watchFit();
     $('#next').onclick = () => { if (!qc.done()) return qc.confirm(); if (at < list.length - 1) { at++; draw(); } else done(); };
   };
   const done = () => { const left = rvN();
@@ -674,39 +679,48 @@ function afterPool() {
 }
 
 // ---- 啟動 ----
-// 地圖只需要 world.json 與知識點；3.5MB 的題庫在背景下載，進入小檢查或試煉時才等它
+// 地圖只需要 world.json 與知識點；關卡與題庫在背景下載，進關卡時才等它（run）
 // 每個資料檔失敗重試兩次（網路不穩、伺服器一次收太多請求時偶發 Failed to fetch）
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const get1 = (u) => fetch(u).then((x) => { if (!x.ok) throw new Error(u); return x.json(); });
 const getJSON = (u) => get1(u).catch(() => wait(800).then(() => get1(u))).catch(() => wait(2000).then(() => get1(u)));
-// 互動關卡資料（1MB 上下）背景載入；點進知識點時先等它，免得還沒到就被當成「沒有關卡」退回閱讀模式（驗收第 3 輪疑義）
-let poolReady = null, lsReady = null, lsDone = false;
+// 互動關卡資料（1MB 上下）背景載入；點進知識點時先等它，免得還沒到就被當成「沒有關卡」退回閱讀模式
+let fetchPool, poolP = null, lsReady = null, lsDone = false;
+const loadPool = () => (poolP ||= fetchPool().then(afterPool).catch((e) => { poolP = null; throw e; })); // 失敗就清掉，下次再要時重抓
 const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.entries(o)); }, () => toast('互動版沒有載入成功，先看全文版')).then(() => { lsDone = true; }));
+// 題庫（AI 國壓縮後約 1MB）與收藏冊頭像：第一次動滑鼠、觸控或按鍵才抓，不跟地圖搶網路，只看一眼就走的人也不用下載；有複習題的要先知道題數，馬上抓
+const wake = () => { WAKE.forEach((t) => removeEventListener(t, wake, true)); loadPool().catch(() => {}); preNpc(); };
+const WAKE = ['pointermove', 'pointerdown', 'touchstart', 'keydown', 'wheel'];
+function start() {
+  if (!W.regions.some((r) => r.id === ST.cur)) ST.cur = CFG.start; // 所在的島這次沒載到
+  if (rvN() || Object.values(ST.notes).some((v) => v.s === 'rv')) loadPool().catch(() => {});
+  WAKE.forEach((t) => addEventListener(t, wake, { capture: true, passive: true })); showMap();
+}
 (async () => {
   try {
     const synced = Promise.race([pull(), new Promise((ok) => setTimeout(ok, 5000))]); // 雲端冷啟動慢：最多等 5 秒，逾時先用本機進度
-    ({ makeMap, TW, TH, LAYOUT, route } = await import(CFG.map));
-    await synced;
+    const files = CC === 'ai' ? [getJSON('world.json'), getJSON('knowledge.json'), getJSON('claude-notes.json').catch(() => null), getJSON('net-notes.json').catch(() => null)] : [getJSON(`${CC}-world.json`), getJSON(`${CC}-notes.json`)];
+    let data; [{ makeMap, TW, TH, LAYOUT, route }, data] = await Promise.all([import(CFG.map), Promise.all(files), synced]);
     if (CC !== 'ai') { // 永續國、史國：知識點與題目都是獨立檔（<國>-world/notes/lessons/quiz.json）；題目的 note 可以是一個 id 或多個 id 的陣列
-      const [w, notes] = await Promise.all([getJSON(`${CC}-world.json`), getJSON(`${CC}-notes.json`)]);
+      const [w, notes] = data;
       W = w; KN = new Map(notes.map((n) => [n.id, n]));
-      await loadLS(`${CC}-lessons.json`); // 關卡資料到了才顯示地圖，點進去一定是互動版
-      poolReady = getJSON(`${CC}-quiz.json`).then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); }).then(afterPool);
-      return showMap();
+      loadLS(`${CC}-lessons.json`);
+      fetchPool = () => getJSON(`${CC}-quiz.json`).then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); });
+      return start();
     }
-    const [w, k, cn, nn] = await Promise.all([getJSON('world.json'), getJSON('knowledge.json'), getJSON('claude-notes.json').catch(() => null), getJSON('net-notes.json').catch(() => null)]);
+    const [w, k, cn, nn] = data;
     W = w; KN = new Map(k.notes.map((n) => [n.id, n]));
-    await loadLS('ai-lessons.json');
+    loadLS('ai-lessons.json');
     // Claude 工坊島：知識點與題目放獨立檔，不混進 iPAS 題庫；題目直接用 note 欄位對到知識點
     if (cn) cn.forEach((n) => KN.set(n.id, n)); else W.regions = W.regions.filter((x) => x.id !== 'claude');
     if (nn) nn.forEach((n) => KN.set(n.id, n)); else W.regions = W.regions.filter((x) => x.id !== 'net'); // 協定燈塔島：同 claude 做法
     // 小檢查與試煉題優先用 world-pool.json（逐題人工判斷過「考的就是這則」的對應表），沒有才退回關鍵字自動配對
-    poolReady = Promise.all([getJSON('questions.json'), cn ? getJSON('claude-quiz.json') : [], getJSON('world-pool.json').catch(() => null), nn ? getJSON('net-quiz.json') : []]).then(([q, cq, wp, nq]) => {
+    fetchPool = () => Promise.all([getJSON('questions.json'), cn ? getJSON('claude-quiz.json') : [], getJSON('world-pool.json').catch(() => null), nn ? getJSON('net-quiz.json') : []]).then(([q, cq, wp, nq]) => {
       if (wp) { const QM = new Map(q.questions.map((x) => [x.id, x])); POOL = new Map(k.notes.map((n) => [n.id, (wp[n.id] || []).map((id) => QM.get(id)).filter(Boolean)])); }
       else POOL = buildPool(k.notes, q.questions);
       if (cn) { cn.forEach((n) => POOL.set(n.id, [])); cq.forEach((x) => POOL.get(x.note)?.push(x)); }
       if (nn) { nn.forEach((n) => POOL.set(n.id, [])); nq.forEach((x) => POOL.get(x.note)?.push(x)); }
-    }).then(afterPool);
-    showMap();
+    });
+    start();
   } catch (e) { console.error(e); $('#view').innerHTML = '<p class="center" style="margin-top:40px">載入失敗，請檢查網路後重新整理。</p>'; }
 })();

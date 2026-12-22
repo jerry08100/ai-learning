@@ -163,7 +163,7 @@ tools/extract.sh '<官方PDF網址>' out.txt            # 抽試題文字(答案
 | `core.js` / `core.test.mjs` | 純邏輯 + 測試 |
 | `questions.json` | 題庫 |
 | `concepts.json` | 每日 AI 觀念卡池 |
-| `sw.js` `manifest.json` | PWA(離線快取 + 安裝 + 推播顯示) |
+| `sw.js` `pwa.js` `manifest.json` | PWA（離線快取＋安裝＋推播顯示）。首次只存首頁，打開過的國家與練習頁才存下來離線用 |
 | `assets/` | 帶圖題圖片 |
 | `worker/` | Cloudflare Worker:同步 + 推播 + cron |
 | `tools/` | 加題/加觀念卡 CLI、抽 PDF 腳本、來源清單 |

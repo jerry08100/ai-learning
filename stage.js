@@ -82,7 +82,6 @@ function parse(fx) {
   if (S.t) S.t = S.t.replace(/_/g, ' ');
   return S;
 }
-export const FX_RE = /^(n|bar|tilt|up|down|t)=|^(ok|no|\?|clear)$/;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 // 白板標題的重點詞：這句台詞提到的本課名詞（照出現順序，放得下幾個放幾個）→「」裡的短詞 → 上一句的標題 → 這段 goal 的第一個短句

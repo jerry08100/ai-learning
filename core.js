@@ -188,7 +188,8 @@ export function learned(st, id, left, now = Date.now()) {
 }
 
 // 舊進度相容：v126 以前答錯標 'fail'（要整則重讀），改成 'rv'；時間不動，跨裝置合併時不會比另一台新
-export function fixFail(st) { for (const v of Object.values(st.notes || {})) if (v?.s === 'fail') v.s = 'rv'; }
+// 狀態只認 ok／rv，其他值（壞檔、別人亂寫的雲端資料）丟掉：s 會直接拿去當畫面的 class
+export function fixFail(st) { for (const [id, v] of Object.entries(st.notes || {})) if (v?.s === 'fail') v.s = 'rv'; else if (v?.s !== 'ok' && v?.s !== 'rv') delete st.notes[id]; }
 // 待複習但清單裡沒有題的知識點（舊 fail 轉來的）：補進該則的題（qsOf 回傳該則題目，取前 k 題，各台挑到的一樣；回傳 null＝這則資料沒載到，先跳過）；沒題可出就直接算熟練
 export function rvFill(st, qsOf, k = 2, t = Date.now()) {
   const has = new Set(rvPending(st).map((x) => x.n)); let changed = false;

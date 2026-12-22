@@ -87,7 +87,6 @@ const OCC = new Uint8Array(N); // 已被道路、建物、水佔用（樹不長�
 })();
 export function at(x, y) { if (x < 0 || y < 0 || x >= TW || y >= TH) return null; const r = REG[(y * K + 4) * AW + x * K + 4]; return r < 0 ? null : IDS[r]; }
 const cellAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : (y >> 1) * AW + (x >> 1);
-const regAt = (x, y) => { const i = cellAt(x, y); return i < 0 ? -1 : REG[i]; };
 
 // ---- 色盤：五階色帶，暗部偏藍紫、亮部偏黃 ----
 const R = {
@@ -111,7 +110,7 @@ const S = { // 建物與物件色帶（暗→亮）
   lf:['#10261e','#1c4030','#2c6038','#4a8a44','#86b85a'], pine:['#0e2424','#16382e','#215036','#336a3e','#5a8c4c'],
   hay:['#6a4a1c','#9a7028','#c89a3a','#e6c25a','#f8e69a'], cor:['#6a2a22','#a8462e','#d97757','#ee9a78','#f8c8a8'],
 };
-const SH = 'rgba(14,18,44,.34)', WIN = '#ffd88a', WIN2 = '#ffefb8', GLOW = '#8ff4ea', BLK = '#1a1626', RED = '#c8463c', GOLD = '#f0c44e', WH = '#f6f1e6', FOAM = '#e8f8f2';
+const SH = 'rgba(14,18,44,.34)', WIN = '#ffd88a', WIN2 = '#ffefb8', BLK = '#1a1626', RED = '#c8463c', GOLD = '#f0c44e', WH = '#f6f1e6', FOAM = '#e8f8f2';
 
 // ---- 繪圖小工具（g＝目前的 2D context）----
 let g = null;
@@ -132,10 +131,6 @@ function blob(cx, cy, r, P, seed = 0) {
 }
 // 圓柱（塔、筒倉）：依水平位置上色，左亮右暗
 function cyl(x, y, w, h, P) { const L = Math.round(x - w / 2); for (let i = 0; i < w; i++) { const t = i / (w - 1 || 1); rect(L + i, y - h, 1, h, P[t < 0.18 ? 3 : t < 0.55 ? 2 : t < 0.85 ? 1 : 0]); } }
-// 石磚牆面
-function bricks(x, y, w, h, P) { rect(x, y, w, h, P[2]);
-  for (let j = 2; j < h; j += 3) { rect(x, y + j, w, 1, P[1]); for (let i = ((j / 3) & 1) * 3; i < w; i += 6) px(x + i, y + j - 1, P[1]); }
-  for (let i = 0; i < w; i += 2) if (hash(x + i, y) > 0.6) px(x + i, y + 1, P[3]); rect(x, y, w, 1, P[3]); }
 // 房屋：x 置中、y 是地面線；牆高 h、屋頂色帶 roof、牆面色帶 wall
 function house(x, y, w = 20, h = 9, roof = S.rr, wall = S.pl, o = {}) {
   const L = Math.round(x - w / 2), rh = o.rh || Math.round(w * 0.45), top = y - h - rh;
@@ -169,9 +164,7 @@ function palm(x, y) { shadow(x + 4, y + 1, 6, 2); for (let j = 0; j < 14; j++) r
 function bush(x, y, s = 1, P = S.lf) { shadow(x + 2, y + 1, 4 * s, 1); blob(x, y - Math.round(2 * s), Math.round(3.5 * s), P, x); }
 function rock(x, y, s = 1) { shadow(x + 2, y + 1, 4 * s, 1); ell(x, y - 2 * s, Math.round(4 * s), Math.round(3 * s), R.rock[2]); ell(x - 1, y - 3 * s, Math.round(2 * s), Math.round(1.5 * s), R.rock[3]); px(x - 2, y - 4 * s, R.rock[4]); rect(x - 3 * s, y, 7 * s, 1, R.rock[0]); }
 function flowers(x, y, c) { for (let k = 0; k < 5; k++) { const a = hash(x + k, y), b = hash(y, x + k); px(x + Math.round(a * 8 - 4), y + Math.round(b * 4 - 2), k % 2 ? c : WH); } }
-function crate(x, y) { rect(x - 3, y - 6, 7, 6, S.wd[3]); rect(x - 3, y - 6, 7, 1, S.wd[4]); rect(x + 2, y - 5, 2, 5, S.wd[1]); line(x - 3, y - 6, x + 2, y - 1, S.wd[2]); }
 function barrel(x, y) { cyl(x, y, 6, 7, S.wd); rect(x - 3, y - 6, 6, 1, S.st[2]); rect(x - 3, y - 2, 6, 1, S.st[2]); ell(x, y - 7, 2, 1, S.wd[4]); }
-function lamp(x, y, f = 0) { rect(x, y - 12, 1, 12, BLK); rect(x - 1, y - 15, 3, 3, f % 3 === 2 ? WIN2 : WIN); }
 function sign(x, y, c = S.wd[3]) { rect(x, y - 9, 1, 9, S.wd[1]); rect(x - 4, y - 12, 10, 5, c); rect(x - 4, y - 8, 10, 1, S.wd[1]); }
 function boat(x, y, f, c = WH) { const b = f % 2; ell(x, y + 2, 9, 1, 'rgba(232,248,242,.55)');
   for (let j = 0; j < 4; j++) rect(x - 8 + j, y - 3 + j + b, 17 - j * 2, 1, j === 0 ? S.wd[4] : S.wd[2]);
@@ -202,14 +195,6 @@ const LMR = []; let LMK = null;
 function lmMask() { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); LMR.forEach(([im, L, T]) => x.drawImage(im, L, T));
   const d = x.getImageData(0, 0, W, H).data, m = new Uint8Array(N); for (let y = 0; y < H; y++) for (let X = 0; X < W; X++) if (d[(y * W + X) * 4 + 3] > 20) m[(y >> 1) * AW + (X >> 1)] = 1; return m; }
 function occ(x0, y0, x1, y1) { for (let y = Math.max(0, y0 >> 1); y <= Math.min(AH - 1, y1 >> 1); y++) for (let x = Math.max(0, x0 >> 1); x <= Math.min(AW - 1, x1 >> 1); x++) OCC[y * AW + x] = 1; }
-let LANDMASK = null;
-function landOnly(fn) { return () => {
-  if (!LANDMASK) { LANDMASK = document.createElement('canvas'); LANDMASK.width = W; LANDMASK.height = H; const mx = LANDMASK.getContext('2d'), im = mx.createImageData(W, H), a = im.data;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (REG[(y >> 1) * AW + (x >> 1)] >= 0) a[(y * W + x) * 4 + 3] = 255;
-    mx.putImageData(im, 0, 0); }
-  const tc = document.createElement('canvas'); tc.width = W; tc.height = H; const g0 = g; g = tc.getContext('2d'); fn();
-  g.globalCompositeOperation = 'destination-in'; g.drawImage(LANDMASK, 0, 0); g = g0; g.drawImage(tc, 0, 0); }; }
-const GROUND = [];
 IDS.forEach((id) => (SET[id] = { st: [], anim: [] }));
 // 每區：地標圖＋周邊幾間民房（dx, dy, 寬, 屋頂色）＋小物。ponytail: 聚落配置是手排的固定表，改地標尺寸要回來對位置
 const HOUSES = {
@@ -314,7 +299,6 @@ function buildStatic() {
   for (const [x, y] of ROADPTS) { g.fillStyle = '#7a5a3e'; g.fillRect(Math.round(x) - 4, Math.round(y) - 3, 9, 7); }
   for (const [x, y, br] of ROADPTS) { const X = Math.round(x), Y = Math.round(y); if (br) { rect(X - 5, Y - 4, 11, 9, S.wd[3]); rect(X - 5, Y - 4, 11, 1, S.wd[4]); rect(X - 5, Y + 4, 11, 1, S.wd[1]); }
     else { rect(X - 3, Y - 2, 7, 5, '#c9a36c'); if (hash(X, Y) > 0.8) px(X + 1, Y, '#e6cc94'); if (hash(Y, X) > 0.85) px(X - 1, Y + 1, '#9c7a52'); } }
-  GROUND.forEach((d) => d());
   const items = [...DECOR, ...IDS.flatMap((id) => SET[id].st)].sort((a, b) => a.y - b.y);
   // 物件畫在獨立圖層，光影（投影、環境光遮蔽、輪廓光、雲影）由 map-light.js 算好再疊回地面（美術升級第 2 階段）
   const ob = document.createElement('canvas'); ob.width = W; ob.height = H; const g0 = g; g = ob.getContext('2d', { willReadFrequently: true });

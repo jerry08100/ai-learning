@@ -89,7 +89,6 @@ const OCC = new Uint8Array(N); // 已被道路、建物、水佔用（樹不長�
 })();
 export function at(x, y) { if (x < 0 || y < 0 || x >= TW || y >= TH) return null; const r = REG[(y * K + 4) * AW + x * K + 4]; return r < 0 ? null : IDS[r]; }
 const cellAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : (y >> 1) * AW + (x >> 1);
-const regAt = (x, y) => { const i = cellAt(x, y); return i < 0 ? -1 : REG[i]; };
 
 // ---- 色盤：五階色帶，暗部偏藍紫、亮部偏黃 ----
 const R = {

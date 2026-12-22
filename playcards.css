@@ -1,7 +1,7 @@
 /* 五種互動卡（playcards.js）：quest 情境任務、spot 抓問題、predict 先猜再看、order 排順序、tune 調到剛好。
    字級全用 em，跟著 .lk-fit（world.js fitCard）放大；配色沿用 world.css 變數。會換的文字都有隱形佔位，作答前後不跳版 */
 .pc-ghost { visibility:hidden; pointer-events:none; }
-.card .lk-fit :is(.pc-scene, .pc-note, .pc-say, .pc-pic) p { margin:0; line-height:1.6; }
+.card .lk-fit :is(.pc-scene, .pc-note, .pc-pic) p { margin:0; line-height:1.6; }
 .pc-tag { font-weight:700; white-space:nowrap; }
 .pc-foot { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:stretch; margin-top:14px; background:var(--panel); padding-right:14px; }
 .pc-note { display:grid; border-left:4px solid var(--sl); background:var(--panel); padding:8px 14px; line-height:1.6; color:var(--muted); transition:border-color .25s, background-color .25s; }
@@ -10,7 +10,7 @@
 .pc-note[data-k="ok"] { border-left-color:var(--g); } .pc-note[data-k="ok"] .pc-tag { color:var(--g); }
 .pc-note[data-k="no"] { border-left-color:var(--r); } .pc-note[data-k="no"] .pc-tag { color:#ff8a7a; }
 .pc-note[data-k="info"] { border-left-color:var(--lb); } .pc-note[data-k="info"] .pc-tag { color:var(--lb); }
-.pc-again { color:var(--y); } .pc-note .pc-tag.bad { color:#ff8a7a !important; } .pc-note .pc-tag.side { color:var(--y) !important; }
+.pc-again { color:var(--y); } .pc-guess { display:block; font-size:max(15px,.8em); line-height:1.5; } .pc-note .pc-tag.bad { color:#ff8a7a !important; } .pc-note .pc-tag.side { color:var(--y) !important; }
 .pc-live.pop { animation:pc-in .28s ease-out; }
 .pc-go { align-self:center; font-family:var(--f-pixel) !important; min-height:max(48px,2.6em); min-width:7em; padding:8px 18px; border:0; color:#1d1526; background:linear-gradient(180deg,#f3dc9a,#c9a14f); box-shadow:inset 0 1px 0 #fff4c8, inset 0 -3px 0 #8f6a2c, 0 0 0 1px #3a2a10; cursor:pointer; }
 .pc-go:hover { filter:brightness(1.06); } .pc-go:active { transform:translateY(2px); }

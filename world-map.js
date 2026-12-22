@@ -90,7 +90,6 @@ const OCC = new Uint8Array(N); // 已被道路、建物、水佔用（樹不長�
 })();
 export function at(x, y) { if (x < 0 || y < 0 || x >= TW || y >= TH) return null; const r = REG[(y * K + 4) * AW + x * K + 4]; return r < 0 ? null : IDS[r]; }
 const cellAt = (x, y) => (x < 0 || y < 0 || x >= W || y >= H) ? -1 : (y >> 1) * AW + (x >> 1);
-const regAt = (x, y) => { const i = cellAt(x, y); return i < 0 ? -1 : REG[i]; };
 
 // ---- 色盤：五階色帶，暗部偏藍紫、亮部偏黃 ----
 const R = {
@@ -196,7 +195,6 @@ function crate(x, y) { rect(x - 3, y - 6, 7, 6, S.wd[3]); rect(x - 3, y - 6, 7, 
 function barrel(x, y) { cyl(x, y, 6, 7, S.wd); rect(x - 3, y - 6, 6, 1, S.st[2]); rect(x - 3, y - 2, 6, 1, S.st[2]); ell(x, y - 7, 2, 1, S.wd[4]); }
 function lamp(x, y, f = 0) { rect(x, y - 12, 1, 12, BLK); rect(x - 1, y - 15, 3, 3, f % 3 === 2 ? WIN2 : WIN); }
 function hay(x, y) { shadow(x + 3, y + 1, 6, 2); blob(x, y - 4, 5, S.hay, x); }
-function sign(x, y, c = S.wd[3]) { rect(x, y - 9, 1, 9, S.wd[1]); rect(x - 4, y - 12, 10, 5, c); rect(x - 4, y - 8, 10, 1, S.wd[1]); }
 function boat(x, y, f, c = WH) { const b = f % 2; ell(x, y + 2, 9, 1, 'rgba(232,248,242,.55)');
   for (let j = 0; j < 4; j++) rect(x - 8 + j, y - 3 + j + b, 17 - j * 2, 1, j === 0 ? S.wd[4] : S.wd[2]);
   line(x, y - 3 + b, x, y - 17 + b, S.wd[1]); for (let j = 0; j < 11; j++) rect(x + 1, y - 16 + j + b, Math.round(j * 0.7) + 1, 1, j < 6 ? c : '#d6d0c4'); }

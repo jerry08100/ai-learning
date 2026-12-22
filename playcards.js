@@ -36,14 +36,16 @@ export function playCards({ tx, h, shuffle, seeIt }) {
         [...stage.children].forEach((x, i) => x.classList.toggle('on', i === k)); };
       const head = (q, small) => { const p = h('div', 'pc-scene', `<span class="pc-face"><img src="${art(`npc-${ctx.region}`)}" alt="" onerror="this.parentNode.hidden=true"></span><div>${small ? `<small>${tx(small)}</small>` : ''}<p tabindex="-1">${tx(q)}</p></div>`); return p; };
       b.gates.forEach((g, k) => { const gate = h('section', 'pc-gate'), opts = h('div', 'pc-opts'); opts.style.setProperty('--n', g.opts.length);
-        const out = note('pc-out', g.opts.map((o) => tag('結果') + tx(o.out)));
+        // 史國：選錯的後果是推演不是史實，提示處講明
+        const TIP = '選一個做法，看看結果會怎樣。' + (document.body.dataset.country === 'history' ? `<small class="pc-guess">${tx('選項的結果是推演，用來幫你想清楚原因；真實發生的事會另外註明。')}</small>` : '');
+        const out = note('pc-out', [...g.opts.map((o) => tag('結果') + tx(o.out)), TIP]);
         const next = btn('pc-go', k < n - 1 ? '走到下一關 ▶' : '看結論 ▶', () => { go(k + 1); const p = stage.children[k + 1].querySelector('p'); p.focus({ preventScroll: true }); seeIt(path); if (k === n - 1) done(); });
-        const TIP = '選一個做法，看看結果會怎樣。'; next.classList.add('off'); next.disabled = true;
+        next.classList.add('off'); next.disabled = true;
         shuffle(g.opts).forEach((o) => opts.append(btn('pc-opt', tx(o.t), (e) => { const me = e.currentTarget;
           opts.querySelectorAll('.pick').forEach((x) => x.classList.remove('pick')); me.classList.add('pick', o.ok ? 'ok' : 'no');
           if (o.ok) { opts.querySelectorAll('button').forEach((x) => (x.disabled = true)); next.disabled = false; next.classList.remove('off'); out.say(tag('✔ 結果') + tx(o.out), 'ok'); next.focus({ preventScroll: true }); }
           else { replay(me, 'shake'); out.say(tag('✘ 結果') + tx(o.out) + ' <span class="pc-again">換個做法試試。</span>', 'no'); } })));
-        out.el.querySelectorAll('.pc-ghost').forEach((x, i) => { if (!g.opts[i].ok) x.innerHTML += ' <span class="pc-again">換個做法試試。</span>'; });
+        out.el.querySelectorAll('.pc-ghost').forEach((x, i) => { if (g.opts[i] && !g.opts[i].ok) x.innerHTML += ' <span class="pc-again">換個做法試試。</span>'; });
         out.say(TIP); const foot = h('div', 'pc-foot'); foot.append(out.el, next); gate.append(head(g.q, k ? '' : b.role), opts, foot); stage.append(gate); });
       const end = h('section', 'pc-gate pc-end'); end.append(head(b.end, '任務完成'), h('ul', 'pc-recap', b.gates.map((g) => `<li><b>${tx(g.n)}</b>${tx(g.opts.find((o) => o.ok).t)}</li>`).join(''))); stage.append(end); go(0);
     },

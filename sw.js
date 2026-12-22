@@ -1,37 +1,48 @@
-// 離線快取:app shell + 題庫。stale-while-revalidate(先給快取、背景更新)。
-// 改版要更新快取時,把 CACHE 版號 +1。
+// 離線快取：安裝時只存首頁需要的檔（SHELL），其他檔案用到才存；打開過的國家離線都能再打開。
+// 改版要更新快取時，把 CACHE 版號 +1（舊快取裡有的檔會跟著換成新版，見 carry）。
 
-const CACHE = 'ipas-v140';
-const SHELL = ['./', 'index.html', 'ai.html', 'earth.html', 'history.html', 'practice.html', 'earth-practice.html', 'world.css', 'fx.js', 'worldmap.js', 'world.js', 'world-map.js', 'earth-map.js', 'history-map.js', 'map-light.js', 'world.json', 'earth-world.json', 'earth-notes.json', 'earth-quiz.json', 'earth-lessons.json', 'history-world.json', 'history-notes.json', 'history-quiz.json', 'history-lessons.json', 'ai-lessons.json', 'lessonkit.js', 'playcards.js', 'playcards.css', 'stage.js', 'board-demos.js', 'app.js', 'core.js', 'kmatch.js', 'manifest.json', 'favicon.svg', 'questions.json', 'concepts.json', 'knowledge.json', 'exam-dates.json', 'icon-192.png', 'icon-512.png', 'assets/home/isle-earth.webp', 'assets/home/isle-ai.webp', 'assets/home/isle-history.webp', 'assets/cubic11-fill.woff2'];
+const CACHE = 'ipas-v141';
+const SHELL = ['./', 'index.html', 'world.css', 'pwa.js', 'fx.js', 'worldmap.js', 'world.json', 'earth-world.json', 'history-world.json', 'manifest.json', 'favicon.svg', 'icon-192.png', 'assets/home/isle-earth.webp', 'assets/home/isle-ai.webp', 'assets/home/isle-history.webp', 'assets/cubic11-fill.woff2'];
+const bare = (u) => { const x = new URL(u, self.registration.scope); x.search = x.hash = ''; return x.href; }; // 網址去掉 ?v=，同一個檔只存一份
+const FRESH = /(\/|\.(json|js|css|html))$/; // 頁面、程式、資料；其他是圖、字型、聲音
+const put = (c, u, r) => (r.status === 200 ? c.put(bare(u), r.clone()).catch(() => {}) : null); // 206 片段（聲音）不能存
 
+// 這台用過的檔（舊快取裡有、SHELL 沒有）帶到新快取：程式與資料抓新版，圖與字型直接搬；抓不到（檔案已移除、網路斷）就算了，下次用到再存
+async function carry(c) {
+  const have = new Set(SHELL.map(bare)), jobs = [];
+  for (const k of await caches.keys()) if (k !== CACHE) { const old = await caches.open(k);
+    for (const r of await old.keys()) { const u = bare(r.url); if (have.has(u)) continue; have.add(u);
+      jobs.push(FRESH.test(u) ? fetch(u, { cache: 'no-cache' }).then((n) => put(c, u, n)) : old.match(r).then((n) => put(c, u, n))); } }
+  await Promise.allSettled(jobs);
+}
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await c.addAll(SHELL); // 核心檔:原子,任一失敗則安裝失敗(本來就該齊)
-    // 帶圖題的圖:從 questions.json 撈出 best-effort 預載,離線也看得到圖;壞一張不影響其他
-    try {
-      const q = await (await (await c.match('questions.json')) || await fetch('questions.json')).json();
-      const imgs = [...new Set(q.questions.filter((x) => x.image).map((x) => x.image))];
-      await Promise.allSettled(imgs.map((u) => fetch(u).then((r) => r.ok && c.put(u, r))));
-    } catch {}
+    await c.addAll(SHELL.map((u) => new Request(u, { cache: 'no-cache' }))); // 原子：任一失敗則安裝失敗；no-cache＝跟伺服器確認過是新版才存
+    await carry(c);
     await self.skipWaiting();
   })());
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// 推播:顯示通知
+// 第一次來：頁面在 service worker 接管前載過的檔，補存進快取（pwa.js 送來的網址清單；瀏覽器自己的快取還在，不會重新下載）
+self.addEventListener('message', (e) => {
+  if (!Array.isArray(e.data)) return;
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(e.data.filter((u) => u.startsWith(self.registration.scope)).map(async (u) => (await c.match(bare(u))) || put(c, u, await fetch(u))))));
+});
+// 推播：顯示通知
 self.addEventListener('push', (e) => {
-  let d = { title: 'iPAS 模考', body: '來刷幾題吧!', url: '/' };
+  let d = { title: '知識世界', body: '今天也來學一則吧', url: '/' };
   try { d = { ...d, ...e.data.json() }; } catch {}
   e.waitUntil(self.registration.showNotification(d.title, { body: d.body, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: d.url } }));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  // 一律錨定到本 app 的 scope:payload 帶絕對路徑 '/' 會開到網域根(GitHub Pages 子站會跑掉)
+  // 一律錨定到本 app 的 scope：payload 帶絕對路徑 '/' 會開到網域根（GitHub Pages 子站會跑掉）
   const raw = (e.notification.data && e.notification.data.url) || './';
   const url = new URL(raw.replace(/^\//, './'), self.registration.scope).href;
-  // includeUncontrolled:沒加抓不到已安裝 PWA 的視窗 → 會在瀏覽器又開一個而非聚焦 app
+  // includeUncontrolled：沒加抓不到已安裝 PWA 的視窗 → 會在瀏覽器又開一個而非聚焦 app
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ws) => {
     for (const w of ws) if (w.url.startsWith(self.registration.scope) && 'focus' in w) return w.focus();
     return self.clients.openWindow(url);
@@ -40,14 +51,17 @@ self.addEventListener('notificationclick', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const r = e.request;
-  // 只接管同源 GET;跨網域(同步 worker)不攔
-  if (r.method !== 'GET' || new URL(r.url).origin !== location.origin) return;
-  // 頁面本身先抓網路（改版後立刻看到新頁），離線才用快取；其他檔案維持先快取後更新
-  // 頁面、程式與資料檔都先抓網路，內容一改就看得到；離線才退回快取
-  if (r.mode === 'navigate' || /\.(json|js|css|html)$/.test(new URL(r.url).pathname)) { e.respondWith(caches.open(CACHE).then((c) => fetch(r).then((res) => { if (res && res.ok) c.put(r, res.clone()).catch(() => {}); return res; }).catch(async () => (await c.match(r)) || (await c.match(r, { ignoreSearch: true })) || (r.mode === 'navigate' ? c.match('./') : Response.error())))); return; }
+  // 只接管同源 GET；跨網域（同步後端）不攔
+  if (r.method !== 'GET' || !r.url.startsWith(self.registration.scope)) return;
+  const fresh = r.mode === 'navigate' || FRESH.test(bare(r.url));
+  // 頁面、程式、資料都跟伺服器確認過是新版（沒變只回 304），免得改版後 10 分鐘內新舊程式混用
+  const net = (c) => fetch(r, fresh ? { cache: 'no-cache' } : undefined).then((res) => { put(c, r.url, res); return res; });
   e.respondWith(caches.open(CACHE).then(async (c) => {
-    const cached = await c.match(r);
-    const net = fetch(r).then((res) => { if (res && res.ok) c.put(r, res.clone()).catch(() => {}); return res; }).catch(() => cached);
-    return cached || net;
+    const hit = () => c.match(bare(r.url));
+    // 頁面、程式與資料先抓網路，內容一改就看得到；離線才退回快取（沒打開過的頁面退回首頁）
+    if (fresh) return net(c).catch(async () => (await hit()) || (r.mode === 'navigate' ? c.match('./') : Response.error()));
+    // 圖、字型、聲音先給快取，背景更新
+    const old = await hit(), n = net(c); if (!old) return n;
+    n.catch(() => {}); return old;
   }));
 });
