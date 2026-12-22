@@ -99,7 +99,7 @@ canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; 
 .t { font-size:14px; padding:1px 8px; }
 .t-pass { background:var(--g); color:var(--k); } .t-learn { background:var(--y); color:var(--k); } .t-lock { background:var(--dgr); color:var(--w); }
 .lc { font-size:15px; color:var(--o); padding:8px 10px 0; }
-.lc.plain { color:var(--w); padding:10px; line-height:1.7; }
+.lc.plain { color:var(--w); padding:10px; line-height:1.7; font-family:var(--f-body0); }
 /* Claude 工坊島：Academy 官方課程清單 */
 .courses { margin:8px 0; }
 .courses summary { cursor:pointer; color:var(--gold); }

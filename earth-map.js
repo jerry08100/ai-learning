@@ -2,7 +2,7 @@
 // 7 區對應淨零碳考綱 7 個領域。2026-11-14 改版：內部解析度加倍（每格 16 像素，畫布 768×1152），地面逐點打光＋Bayer 抖色，
 // 各區平均分布在整座島上，每區是一個聚落（主地標＋周邊小建物），區域之間有土路相連；右下角海面留給之後的「演武島」。
 // 繪製分三層：靜態層整張只畫一次（模組層級快取）；底圖＝靜態層＋未開放區的動畫物件（第 0 幀）＋迷霧，只在開放狀態改變時重畫；
-// 每幀只疊開放區的動畫物件（風機、燈塔光束、蒸氣、船、白鷺、浪花）與勇者、驚嘆號。柔光、光暈、景深由 fx.js 疊在上面。
+// 每幀只疊開放區的動畫物件（風機、燈塔光束、蒸氣、船、白鷺）與勇者、驚嘆號。柔光、光暈、景深由 fx.js 疊在上面。
 // ponytail: 繪圖引擎與 world-map.js 重複一份；兩張地圖的地形與聚落完全不同，共用引擎等第三國出現再抽
 
 import { lightPass } from './map-light.js';
@@ -382,7 +382,7 @@ for (let gy = 4; gy < H; gy += 9) for (let gx = 4; gx < W; gx += 10) {
 }
 
 // ---- 靜態層（整張只畫一次）----
-let STATIC = null, FOGN = null, CLIFF = null;
+let STATIC = null, FOGN = null;
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return 0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
 function paintTerrain(ctx) {
   const img = ctx.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
@@ -441,8 +441,7 @@ function buildStatic() {
     for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 90 || d[((y + 1) * w + x + 1) * 4 + 3] > 90) { const i = cellAt(X0 + x, Y0 + y); if (i >= 0) OWN[i] = r; } });
   // 迷霧雜訊：一次算好
   FOGN = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i % AW, y = (i / AW) | 0; FOGN[i] = fbm(x / 1.6 + 300, y / 1.6); }
-  // 會動的浪花：海岸外第二圈的美術點
-  LMK = lmMask(); CLIFF = []; for (let i = 0; i < N; i++) if (REG[i] < 0 && DO[i] === 2 && hash(i, 3) > 0.55 && !LMK[i] && !LMK[i + 1]) CLIFF.push(i);
+  LMK = lmMask();
 }
 
 // ---- 勇者與驚嘆號 ----
@@ -525,8 +524,6 @@ export function makeMap(canvas) {
     draw({ open, marks, hero: heroId, frame, walk }) { // walk＝換區走路中的位置 { x, y, sea, step }
       const k = JSON.stringify(open); if (k !== key) { key = k; buildBase(open); }
       g = ctx; ctx.drawImage(base, 0, 0);
-      for (let n = 0; n < CLIFF.length; n++) { const i = CLIFF[n]; if (((n * 7 + frame) % 11) < 2) rect((i % AW) * 2, ((i / AW) | 0) * 2, 4, 2, 'rgba(232,248,242,.75)'); }
-      for (let s = 1; s < RIVER.length; s++) { const [x1, y1] = RIVER[s - 1], [x2, y2] = RIVER[s]; for (let t = (frame % 4) / 4; t < 1; t += 0.5) { const X = (x1 + (x2 - x1) * t) * T, Y = (y1 + (y2 - y1) * t) * T; const i = cellAt(X | 0, Y | 0); if (i >= 0 && WAT[i] === 1 && !LMK[i - 1] && !LMK[i] && !LMK[i + 1]) rect(X - 2, Y, 4, 1, '#c2eaea'); } }
       for (const id of IDS) if (open[id]) SET[id].anim.forEach((a) => a(frame));
       const bob = frame % 2;
       for (const id of marks) if (LAYOUT[id]) mark(ax0(id) + 26, TOPY[id] - 4 - bob);

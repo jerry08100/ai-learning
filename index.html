@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>知識世界</title>
-<meta name="description" content="像素冒險學習站：地球永續國學淨零碳、AI 智能國學 AI，一區一區讀筆記、做小檢查、過試煉解鎖新區域。">
+<title>知識世界｜照著地圖學淨零碳、AI 與中國歷史</title>
+<meta name="description" content="免費的知識學習網站。地球永續國學氣候與淨零碳，AI 智能國學人工智慧，華夏史國認識中國歷史，照著地圖一區一區讀重點、做小檢查。不用註冊，打開就能學。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="知識世界">
+<meta property="og:title" content="知識世界｜照著地圖學淨零碳、AI 與中國歷史">
+<meta property="og:description" content="免費的知識學習網站。照著地圖一區一區讀重點、做小檢查，不用註冊。">
+<meta property="og:url" content="https://jerry08100.github.io/ai-learning/">
 <link rel="canonical" href="https://jerry08100.github.io/ai-learning/">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="world.css?v=138">
+<link rel="stylesheet" href="world.css?v=139">
 <style>
   /* 世界地圖：地圖蓋滿視窗不捲動，標題與國名牌浮在上面 */
   html, body { height:100%; overflow:hidden; background:#0a1028; }
@@ -30,7 +35,7 @@
   .title h1 { margin:0; font-family:var(--f-pixel); font-weight:400; font-size:clamp(20px,2vw,28px); letter-spacing:4px; color:var(--y);
               text-shadow:0 0 14px rgba(232,200,119,.35), 0 2px 0 #3a2a10; line-height:1.3; }
   .title p { margin:2px 0 0; font-size:14px; color:var(--muted); font-family:var(--f-pixel); letter-spacing:1px; }
-  @media (max-width:560px) { .title { display:block; max-width:calc(100vw - 160px); box-sizing:border-box; } .title h1 { white-space:nowrap; } } /* 手機：標題框不壓到右上角「同步設定」 */
+  @media (max-width:560px) { .title { display:block; max-width:calc(100vw - 172px); box-sizing:border-box; padding-inline:14px; } .title p { word-break:keep-all; } .title h1 { white-space:nowrap; } } /* 手機：標題框不壓到右上角「說明與設定」 */
   .veil { position:fixed; inset:0; z-index:9; background:#070914; opacity:0; pointer-events:none; transition:opacity .5s ease-in .15s; }
   body.going #mapwrap { transform:scale(2.6); filter:blur(1.5px) brightness(1.2); }
   body.going .veil { opacity:1; }
@@ -60,23 +65,28 @@
     <canvas id="cv" aria-hidden="true"></canvas>
     <canvas class="glow" id="glow-earth" aria-hidden="true"></canvas>
     <canvas class="glow" id="glow-ai" aria-hidden="true"></canvas>
+    <canvas class="glow" id="glow-history" aria-hidden="true"></canvas>
     <button class="ctag win" id="tag-earth" aria-label="進入地球永續國（淨零碳）"><b>地球永續國</b><span class="pg">TERRA</span></button>
-    <button class="ctag win" id="tag-ai" aria-label="進入 AI 智能國（AI 應用規劃師）"><b>AI 智能國</b><span class="pg">NOVA</span></button>
+    <button class="ctag win" id="tag-ai" aria-label="進入 AI 智能國（人工智慧）"><b>AI 智能國</b><span class="pg">NOVA</span></button>
+    <button class="ctag win" id="tag-history" aria-label="進入華夏史國（中國歷史通識）"><b>華夏史國</b><span class="pg">HISTORIA</span></button>
   </div>
 </div>
-<header class="title win"><h1>知識世界</h1><p>選一個國家開始冒險</p></header>
-<button class="setbtn win" id="setopen">設定</button>
+<header class="title win"><h1>知識世界</h1><p>選一個國家，<wbr>開始學習</p></header>
+<button class="setbtn win" id="setopen">說明與設定</button>
 <dialog id="setdlg" class="win" aria-labelledby="set-h">
-  <h2 id="set-h">設定</h2>
+  <h2 id="set-h">說明與設定</h2>
+  <h3>第一次來</h3>
+  <p>這裡把淨零碳、AI 和中國歷史的知識拆成一則一則的短課。點一個國家進地圖，選已經開放的區域，從「外圍」讀起。每則讀完有幾題小檢查，整層讀完再挑戰試煉，通過就開放後面的內容。</p>
+  <p>不用註冊。學習進度存在這台裝置的瀏覽器裡，清掉瀏覽器資料就會不見；有同步碼的話，也會自動存一份到雲端。</p>
   <h3>講解影片聲音</h3>
   <div class="snd"><label><input type="checkbox" id="setvoc"> 配音</label><label><input type="checkbox" id="setsfx"> 音效</label></div>
   <p>取消勾選就靜音；影片播放時也能用下方按鈕切換，兩邊會同步。</p>
   <h3>跨裝置同步</h3>
-  <p>手機和電腦用同一組同步碼，題庫練習與兩國地圖的進度就會跨裝置同步。</p>
+  <p>手機和電腦用同一組同步碼，各國的地圖進度和 AI 演武島的紀錄就會一起同步。淨零碳演武島的紀錄只存在各自的裝置。</p>
   <div>這台的同步碼</div>
   <p class="code" id="setcode"></p>
   <label for="setin">換成另一台的同步碼</label>
-  <p>套用後，這台題庫練習的紀錄會換成雲端那份；地圖進度則會兩邊合併。</p>
+  <p>套用後，這台裝置的 AI 演武島紀錄會換成雲端那份，地圖進度則會兩邊合併。</p>
   <input id="setin" placeholder="例如 fox-river-8210" autocomplete="off" autocapitalize="off" spellcheck="false">
   <p id="setmsg" role="status"></p>
   <div class="row"><button class="pbtn" id="setapply">套用</button><button class="lite" id="setclose">關閉</button></div>
@@ -85,7 +95,7 @@
 (() => { // 同步碼跟題庫練習共用 localStorage ipas_quiz_progress；套用時把 updatedAt 歸零，進題庫時一定採用雲端那份（同 app.js #code-set）
   const K = 'ipas_quiz_progress', $ = (s) => document.getElementById(s), dlg = $('setdlg');
   const get = () => { try { return JSON.parse(localStorage.getItem(K)); } catch { return null; } };
-  const show = () => { const st = get(); $('setcode').textContent = st?.syncCode || '還沒有（進一次題庫練習會自動產生，或在下面輸入另一台的碼）'; };
+  const show = () => { const st = get(); $('setcode').style.fontSize = st?.syncCode ? '' : '16px'; $('setcode').textContent = st?.syncCode || '還沒有。進一次 AI 演武島就會自動產生，也可以在下面輸入另一台的碼。'; };
   $('setopen').onclick = () => { show(); $('setvoc').checked = ap().voice; $('setsfx').checked = ap().sfx; $('setmsg').textContent = ''; $('setin').value = ''; dlg.showModal(); };
   $('setclose').onclick = () => dlg.close();
   // 講解影片聲音（explainer.js 讀同一個 ipas-xp-audio）
@@ -94,15 +104,15 @@
   $('setvoc').checked = ap().voice; $('setsfx').checked = ap().sfx; $('setvoc').onchange = $('setsfx').onchange = sv;
   $('setapply').onclick = () => {
     const v = $('setin').value.trim().toLowerCase();
-    if (!/^[a-z]+-[a-z]+-\d{2,4}$/.test(v)) { $('setmsg').textContent = '格式是「英文-英文-數字」，例如 fox-river-8210（在另一台首頁的「設定」或題庫「設定」頁看得到完整的碼）'; return; }
+    if (!/^[a-z]+-[a-z]+-\d{2,4}$/.test(v)) { $('setmsg').textContent = '同步碼的格式是「英文-英文-數字」，例如 fox-river-8210。在另一台裝置打開首頁的「說明與設定」就看得到。'; return; }
     const st = get() || { v: 1, q: {}, recent: [] }; st.syncCode = v; st.updatedAt = 0; delete st.codeFresh;
-    try { localStorage.setItem(K, JSON.stringify(st)); } catch { $('setmsg').textContent = '存不進這台瀏覽器（可能是無痕模式）'; return; }
-    show(); $('setin').value = ''; $('setmsg').textContent = '已套用。進國家地圖或題庫練習時會自動從雲端拉進度。';
+    try { localStorage.setItem(K, JSON.stringify(st)); } catch { $('setmsg').textContent = '這個瀏覽器存不了資料，可能開著無痕模式。換一般視窗再試一次。'; return; }
+    show(); $('setin').value = ''; $('setmsg').textContent = '已套用。下次進國家地圖或 AI 演武島時，會自動載入雲端的進度。';
   };
 })();
 </script>
 <div class="veil" aria-hidden="true"></div>
-<script type="module" src="worldmap.js?v=138"></script>
+<script type="module" src="worldmap.js?v=139"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

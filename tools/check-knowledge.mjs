@@ -1,6 +1,7 @@
 // knowledge.json 硬檢查：schema、id 唯一、出處必附、題目掛載覆蓋率。
 // 用法：node tools/check-knowledge.mjs（在 01_網站/ 下跑）
 import fs from 'fs';
+import { K_STOP } from '../kmatch.js'; // 停用字表與前端共用：出現率太高的字沒有鑑別力，不能當命中證據
 
 const K = JSON.parse(fs.readFileSync('knowledge.json', 'utf8'));
 const Q = JSON.parse(fs.readFileSync('questions.json', 'utf8'));
@@ -45,8 +46,6 @@ for (const [ch, n] of miss) warn.push(`章節「${ch}」的 ${n} 題連章節層
 
 // 相關度：走 chapter 退路的題，知識點關鍵字有沒有真的出現在題幹／選項／解析裡。
 // 與 app.js 的 rankByRelevance() 同規則；重疊為零＝掛的是「同章節但不對題」的知識點。
-// 與 app.js 的 K_STOP 同一張表：出現率太高的字沒有鑑別力，不能當命中證據
-const K_STOP = new Set(['ai', '訓練', 'in', '輸出']);
 const keysOf = new Map(notes.map((n) => [n.id, [...new Set([
   ...(n.topics || []),
   ...String(n.title || '').split(/[\s,，、：:（）()／/]+/),
@@ -61,7 +60,7 @@ const allKeys = [...new Set(notes.flatMap((n) => [...new Set([
 for (const k of allKeys) {
   if (K_STOP.has(k)) continue;
   const df = hays.reduce((a, h) => a + (h.includes(k) ? 1 : 0), 0) / hays.length;
-  if (df > 0.15) warn.push(`關鍵字「${k}」出現在 ${(df * 100).toFixed(0)}% 的題目裡，鑑別力不足，建議加進 app.js 的 K_STOP`);
+  if (df > 0.15) warn.push(`關鍵字「${k}」出現在 ${(df * 100).toFixed(0)}% 的題目裡，鑑別力不足，建議加進 kmatch.js 的 K_STOP`);
 }
 // 實際掛載數：照 app.js 的對應順序算，world-pool.json（知識大陸逐題判斷的對應）→ 題目 note → topic → chapter＋關鍵字。
 // chapter 退路只掛關鍵字真的有重疊的（零重疊寧可不掛，不硬湊覆蓋率）。

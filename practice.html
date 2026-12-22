@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AI 演武島｜iPAS AI 應用規劃師模擬考</title>
-<meta name="description" content="iPAS AI 應用規劃師（初級・中級）線上模擬考。790 題官方試題（歷屆公告 611 + 學習指引範例 179，皆官方答案），含練習/計時模擬考/錯題本（間隔重複）/弱點統計/筆記，免費、免登入、可離線。">
+<title>AI 演武島｜依據 iPAS 歷屆考題建置的練習</title>
+<meta name="description" content="用題目檢查 AI 觀念學會了沒。依據 iPAS AI 應用規劃師（初級・中級）歷屆考題建置，收錄 790 題官方試題（歷屆公告 611 + 學習指引範例 179，皆官方答案），可以練習、計時模擬考、複習錯題、看弱點統計、寫筆記，免費、不用登入、沒網路也能用。">
 <link rel="canonical" href="https://jerry08100.github.io/ai-learning/practice.html">
 <meta name="theme-color" content="#0e1022">
 <!-- PWA -->
@@ -16,12 +16,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<meta name="apple-mobile-web-app-title" content="iPAS 模考">
+<meta name="apple-mobile-web-app-title" content="AI 演武島">
 <!-- Open Graph -->
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="iPAS AI 應用規劃師 模擬考練習">
-<meta property="og:title" content="iPAS AI 應用規劃師 模擬考練習">
-<meta property="og:description" content="790 題官方試題（歷屆+學習指引範例），練習/計時模擬考/錯題本/弱點統計。免費、免登入、可離線、可裝到手機。">
+<meta property="og:site_name" content="知識世界">
+<meta property="og:title" content="AI 演武島｜依據 iPAS 歷屆考題建置的練習">
+<meta property="og:description" content="790 題官方試題（歷屆＋學習指引範例），可以練習、計時模擬考、複習錯題。免費、不用登入，也能裝到手機。">
 <meta property="og:url" content="https://jerry08100.github.io/ai-learning/practice.html">
 <meta property="og:image" content="https://jerry08100.github.io/ai-learning/og.png">
 <meta property="og:image:secure_url" content="https://jerry08100.github.io/ai-learning/og.png">
@@ -29,8 +29,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="iPAS AI 應用規劃師 模擬考練習">
-<meta name="twitter:description" content="790 題官方試題，免費線上刷題。">
+<meta name="twitter:title" content="AI 演武島｜依據 iPAS 歷屆考題建置的練習">
+<meta name="twitter:description" content="790 題官方試題，免費線上練習。">
 <meta name="twitter:image" content="https://jerry08100.github.io/ai-learning/og.png">
 <style>
   /* 演武島練習頁共用樣式（practice.html／earth-practice.html）
@@ -445,7 +445,7 @@
 <body>
   <header class="top"><div class="top-in">
     <a class="back" href="ai.html"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg>回 AI 智能國</a>
-    <h1 id="title"><span class="t-main">AI 演武島</span><span class="t-sub">iPAS AI 應用規劃師模擬考</span></h1>
+    <h1 id="title"><span class="t-main">AI 演武島</span><span class="t-sub">依據 iPAS 歷屆考題建置</span></h1>
     <nav class="tabs" aria-label="分頁">
       <button data-v="home" class="on">練習</button>
       <button data-v="study">背題</button>
@@ -458,7 +458,7 @@
     </nav>
   </div></header>
   <div id="installbar" hidden>
-    <span>把模考裝成 App，離線也能刷</span>
+    <span>把這個網站裝成 App，沒網路也能練習</span>
     <span><button id="install-btn">安裝</button><button id="install-x" aria-label="關閉"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z"/></svg></button></span>
   </div>
   <main id="view"></main>
@@ -467,7 +467,7 @@
     <p id="banner">題目為 iPAS 官方公告試題與學習指引（答案皆官方）；歷屆題解析為本站自寫、學習指引題為官方解析，僅供參考。</p>
     <p>本站修改自 yazelin/ipas-ai-quiz（MIT）・<a href="https://github.com/zero2005x/ipasAI" target="_blank" rel="noopener">ipasAI 題</a> <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY-NC-SA</a></p>
   </footer>
-  <script type="module" src="app.js?v=138"></script>
+  <script type="module" src="app.js?v=139"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

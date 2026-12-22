@@ -1,7 +1,7 @@
 {
-  "name": "AI 學習網站",
-  "short_name": "AI 學習",
-  "description": "用像素冒險地圖學 AI 知識點，也能做 iPAS 題庫練習",
+  "name": "知識世界",
+  "short_name": "知識世界",
+  "description": "照著地圖學淨零碳、AI 與中國歷史，一區一區讀重點、做小檢查，也有題目可以練習",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",

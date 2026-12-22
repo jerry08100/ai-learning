@@ -1,32 +1,28 @@
 // 知識大陸：架空地圖上逐區學知識點。兩個國家共用這支，頁面 <body data-country> 決定是哪一國：
 // - ai（ai.html）：AI 智能國。world.json＋knowledge.json＋questions.json，進度存 'ipas-world'（沿用舊 key，舊進度不動）
 // - earth（earth.html）：地球永續國。earth-world.json＋earth-notes.json＋earth-quiz.json，進度存 'earth-world'
+// - history（history.html）：華夏史國。history-*.json 同 earth 的檔案結構，進度存 'history-world'，沒有演武島
 // 進度只存在本機，不碰主站的練習進度與同步；兩國互不解鎖。
 
 import { mountFx } from './fx.js';
 import { mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill, fadeFix, fadedIds, isFaded, fadeUp, learned } from './core.js';
 import { mount, termsCard, trapsCard, KIND, GATED, tx } from './lessonkit.js';
+import { markExp, knowIndex, notesFor } from './kmatch.js';
 
-const CC = document.body.dataset.country === 'earth' ? 'earth' : 'ai';
+const CC = ['earth', 'history'].includes(document.body.dataset.country) ? document.body.dataset.country : 'ai';
 const CFG = {
   ai: { key: 'ipas-world', start: 'plain', map: './world-map.js', name: '知識大陸', port: { id: 'arena', name: '演武島', domain: 'iPAS 題庫練習' } },
   earth: { key: 'earth-world', start: 'climate', map: './earth-map.js', name: '地球永續國', port: { id: 'arena', name: '演武島', domain: 'iPAS 淨零碳題庫練習' } },
+  history: { key: 'history-world', start: 'xianqin', map: './history-map.js', name: '華夏史國', port: null },
 }[CC];
 let makeMap, TW, TH, LAYOUT, route; // 地圖繪製器依國家動態載入
 const KEY = CFG.key;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-// 解析斷行與粗體，規則同 app.js 的 formatExp（雛形先複製一份；併回主站時改共用）
+// 解析斷行與粗體：規則在 kmatch.js（與題庫練習頁共用）
 const unesc = (s) => s.replace(/&(amp|lt|gt|quot);/g, (_, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"' }[k]));
 // 標記之間的文字交給 lessonkit 的 tx() 插詞邊界 <wbr>（CSS .fb keep-all），解析不再把「基線」拆成兩行
-const formatExp = (t) => fmtExp0(t).split(/(<[^>]+>)/).map((p, i) => (i % 2 || !p ? p : tx(unesc(p)))).join('');
-const fmtExp0 = (t) => esc(t)
-  .replace(/\s*(本站補充：)\s*/g, '<br>$1')
-  .replace(/(本站補充：)\s*([(（][A-DＡ-Ｄ][)）])/g, '$1<br>$2')
-  .replace(/([。；])\s*([(（][A-DＡ-Ｄ][)）])/g, '$1<br>$2')
-  .replace(/([。；])\s*(原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ])/g, '$1<br>$2')
-  .replace(/([。；])\s*(核心概念|核心記憶點|記憶點)/g, '$1<br>$2')
-  .replace(/(^|<br>)\s*(正解\s*[(（][A-DＡ-Ｄ][)）]|本站補充|[(（][A-DＡ-Ｄ][)）]|原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ]|核心概念|核心記憶點|記憶點)/g, '$1<strong>$2</strong>');
+const formatExp = (t) => markExp(esc(t)).split(/(<[^>]+>)/).map((p, i) => (i % 2 || !p ? p : tx(unesc(p)))).join('');
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); };
 
@@ -41,7 +37,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catc
 // ---- 跨裝置同步（v119）：沿用題庫練習「設定」頁的同步碼（AI 國 ipas_quiz_progress.syncCode），兩國地圖各存一個衍生碼
 // （fox-river-82 → fox-riverwa-82／fox-riverwe-82，符合後端碼格式，後端不用改）；開頁先拉雲端合併（mergeWorld，不互蓋），有變動 3 秒後上傳、切走時立即上傳
 const SYNC_URL = 'https://ipas-sync-823719914514.asia-east1.run.app';
-const syncKey = () => { try { const c = JSON.parse(localStorage.getItem('ipas_quiz_progress'))?.syncCode; return c ? c.replace(/^([a-z]+)-([a-z]+)-/i, `$1-$2${CC === 'ai' ? 'wa' : 'we'}-`) : null; } catch { return null; } };
+const syncKey = () => { try { const c = JSON.parse(localStorage.getItem('ipas_quiz_progress'))?.syncCode; return c ? c.replace(/^([a-z]+)-([a-z]+)-/i, `$1-$2${({ ai: 'wa', earth: 'we', history: 'wh' })[CC]}-`) : null; } catch { return null; } };
 let pushT = 0;
 const canon = (o) => JSON.stringify(o, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v));
 function push(keepalive) { clearTimeout(pushT); pushT = 0; const k = syncKey(); if (k) fetch(`${SYNC_URL}/sync/${encodeURIComponent(k)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ST), keepalive: !!keepalive }).catch(() => {}); }
@@ -57,27 +53,10 @@ addEventListener('online', () => push()); // 離線時的上傳會失敗，連�
 let W, KN, POOL, QID, LS = new Map(); // world.json、知識點 id→內容、知識點 id→相關題目、知識點 id→互動關卡（*-lessons.json）
 const LN = (i) => W.regions[0].layers[i].name;
 
-// ---- 知識點↔題目對應：與 app.js 的 notesFor 同一套規則（topic 精準命中優先，否則章節內關鍵字重疊） ----
-// ponytail: 雛形複製了 app.js 的對應邏輯，併回主站時改成共用一份
+// ---- 知識點↔題目對應（world-pool.json 載不到時的退路）：規則在 kmatch.js，與 app.js 共用 ----
 function buildPool(notes, questions) {
-  const kNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
-  const KT = new Map(), KC = new Map(), STOP = new Set(['ai', '訓練', 'in']);
-  for (const n of notes) {
-    for (const t of n.topics || []) { const k = kNorm(t); if (!k) continue; if (!KT.has(k)) KT.set(k, []); if (!KT.get(k).includes(n)) KT.get(k).push(n); }
-    for (const c of n.chapters || []) { if (!KC.has(c)) KC.set(c, []); KC.get(c).push(n); }
-  }
-  const keys = (n) => n._k || (n._k = [...new Set([...(n.topics || []), ...String(n.title || '').split(/[\s,，、：:（）()／/]+/)])].map(kNorm).filter((s) => s.length >= 2 && !STOP.has(s)));
-  const pool = new Map(notes.map((n) => [n.id, []]));
-  for (const q of questions) {
-    let hit = KT.get(kNorm(q.topic));
-    if (hit) hit = hit.slice(0, 2);
-    else {
-      const p = KC.get(q.chapter) || [], hay = kNorm(`${q.question}${(q.options || []).join('')}${q.explanation || ''}`);
-      hit = p.map((n, i) => ({ n, i, s: keys(n).reduce((a, k) => a + (hay.includes(k) ? 1 : 0), 0) }))
-        .sort((a, b) => b.s - a.s || a.i - b.i).filter((x) => x.s > 0).slice(0, 2).map((x) => x.n);
-    }
-    for (const n of hit) pool.get(n.id).push(q);
-  }
+  const idx = knowIndex(notes), pool = new Map(notes.map((n) => [n.id, []]));
+  for (const q of questions) for (const n of notesFor(q, idx)) pool.get(n.id).push(q);
   return pool;
 }
 
@@ -190,7 +169,7 @@ function showMap() {
   $('#go').onclick = () => { if (na) na.r && na.r.id !== ST.cur ? walkTo(na.r.id, () => run(na)) : run(na); }; // 要換區就先走過去
   if ($('#rv')) $('#rv').onclick = () => run({ kind: 'review' });
   $('#book').onclick = () => book(); setTimeout(preNpc, 1500);
-  $('#reset').onclick = () => { if (confirm(`確定清除${CFG.name}的全部進度？這個動作無法復原（不影響${CC === 'ai' ? '題庫練習的紀錄' : '另一國的進度'}）。`)) { ST.notes = {}; ST.passed = {}; ST.rv = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
+  $('#reset').onclick = () => { if (confirm(`確定清除${CFG.name}的全部進度？這個動作無法復原（不影響${CC === 'ai' ? '題庫練習的紀錄' : '其他國的進度'}）。`)) { ST.notes = {}; ST.passed = {}; ST.rv = {}; ST.cur = CFG.start; ST.resetAt = Date.now(); save(); selId = null; showMap(); } };
   drawMap();
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { frame++; drawMap(); }, 450);
   $('#sheet').hidden = false;
@@ -199,7 +178,7 @@ function showMap() {
 const LYT = { pass:['通過試煉','t-pass'], learn:['冒險中','t-learn'], lock:['未開放','t-lock'] };
 function portSheet() {
   $('#sh-head').innerHTML = `<h2><span>${PORT.name}</span><button class="x" id="sh-x" aria-label="關閉">✕</button></h2><div class="dom">${PORT.domain}</div>`;
-  $('#sh-body').innerHTML = `<div class="layer"><div class="lc plain">${CC === 'earth' ? 'iPAS 淨零碳規劃管理師 115 年官方試題都在這座島：照科目練習、背題、模擬考、錯題本和筆記。紀錄跟永續國地圖分開存。' : '原本的 iPAS AI 應用規劃師題庫都在這座島：照章節練習、背題、模擬考、錯題本和筆記。紀錄跟知識大陸分開存。'}</div>
+  $('#sh-body').innerHTML = `<div class="layer"><div class="lc plain">${CC === 'earth' ? '這座演武島依據 iPAS 淨零碳規劃管理師 115 年官方考題建置，另外補了少量練習題。可以照科目練習、背題、模擬考，也有錯題本和筆記。紀錄跟地圖分開存。' : '這座演武島依據 iPAS AI 應用規劃師歷屆考題建置，另外補了練習題。可以照章節練習、背題、模擬考，也有錯題本和筆記。紀錄跟地圖分開存。'}</div>
     <a class="pbtn trial" href="${CC === 'earth' ? 'earth-practice.html' : 'practice.html'}">進入演武島</a></div>`;
 }
 function openSheet(id) {
@@ -389,7 +368,7 @@ document.addEventListener('click', (e) => { const t = e.target.closest?.('.tm');
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
 addEventListener('scroll', hideTip, true);
 // 關卡卡片內容依卡片可用高度放大（電腦版卡片固定一屏高；手機照常捲動不放大）。作答後會長內容的卡型留一點空間
-const GROW = new Set(['guess', 'sort', 'timeline', 'calc', 'toggles']), CPT = ['lk-cpt', 'lk-cpt2', 'lk-cpt3', 'lk-cpt4'];
+const GROW = new Set(['guess', 'sort', 'timeline', 'calc', 'toggles', 'quest', 'spot', 'predict', 'order', 'tune']), CPT = ['lk-cpt', 'lk-cpt2', 'lk-cpt3', 'lk-cpt4'];
 // 卡內放不下要能捲時，底部出現漸層與「往下還有」提示（使用者看得出能捲）
 function cue() { const c = $('#card'); if (!c) return; c.classList.toggle('more', matchMedia('(min-width:900px)').matches && c.scrollHeight > c.clientHeight + 4 && c.scrollTop + c.clientHeight < c.scrollHeight - 4); }
 // 流程步驟換行後，每列最後一步不畫往右的箭頭（箭頭會指到框外）
@@ -560,7 +539,7 @@ function lesson(r, i, id, plain = false) {
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
-    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=138').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
+    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=139').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
     if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
     fitCardSettled();
@@ -680,11 +659,11 @@ const loadLS = (u) => (lsReady = getJSON(u).then((o) => { LS = new Map(Object.en
     const synced = Promise.race([pull(), new Promise((ok) => setTimeout(ok, 5000))]); // 雲端冷啟動慢：最多等 5 秒，逾時先用本機進度
     ({ makeMap, TW, TH, LAYOUT, route } = await import(CFG.map));
     await synced;
-    if (CC === 'earth') { // 永續國：知識點與題目都是獨立檔；題目的 note 可以是一個 id 或多個 id 的陣列
-      const [w, notes] = await Promise.all([getJSON('earth-world.json'), getJSON('earth-notes.json')]);
+    if (CC !== 'ai') { // 永續國、史國：知識點與題目都是獨立檔（<國>-world/notes/lessons/quiz.json）；題目的 note 可以是一個 id 或多個 id 的陣列
+      const [w, notes] = await Promise.all([getJSON(`${CC}-world.json`), getJSON(`${CC}-notes.json`)]);
       W = w; KN = new Map(notes.map((n) => [n.id, n]));
-      await loadLS('earth-lessons.json'); // 關卡資料到了才顯示地圖，點進去一定是互動版
-      poolReady = getJSON('earth-quiz.json').then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); }).then(afterPool);
+      await loadLS(`${CC}-lessons.json`); // 關卡資料到了才顯示地圖，點進去一定是互動版
+      poolReady = getJSON(`${CC}-quiz.json`).then((q) => { POOL = new Map(notes.map((n) => [n.id, []])); q.forEach((x) => [].concat(x.note).forEach((id) => POOL.get(id)?.push(x))); }).then(afterPool);
       return showMap();
     }
     const [w, k, cn, nn] = await Promise.all([getJSON('world.json'), getJSON('knowledge.json'), getJSON('claude-notes.json').catch(() => null), getJSON('net-notes.json').catch(() => null)]);

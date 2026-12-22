@@ -1,0 +1,39 @@
+{
+ "meta": {
+  "version": 1,
+  "note": "華夏史國：區域＝時代、層與開放條件。notes 為 history-notes.json 的 id；req 為「區域:層」須先通過試煉。第一期只開前 3 區，其餘 5 區（隋唐、宋、遼金元、明、清）只在 history-map.js 畫成建設中。規劃見 06_設計稿/歷史國/規劃.md",
+  "passRate": 0.8
+ },
+ "regions": [
+  {
+   "id": "xianqin",
+   "name": "青銅古原",
+   "domain": "先秦：傳說、商周與百家爭鳴",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": [], "notes": ["h-xq-legend", "h-xq-xia", "h-xq-shang", "h-xq-bronze"] },
+    { "name": "內地", "tier": 2, "req": ["xianqin:0"], "notes": ["h-xq-fengjian", "h-xq-chunqiu", "h-xq-zhanguo", "h-xq-iron"] },
+    { "name": "核心", "tier": 3, "req": ["xianqin:1"], "notes": ["h-xq-schools", "h-xq-confucius", "h-xq-daoism", "h-xq-mohist-legalist"] }
+   ]
+  },
+  {
+   "id": "qinhan",
+   "name": "長城關城",
+   "domain": "秦漢：大一統帝國成形",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["xianqin:1"], "notes": ["h-qh-unify", "h-qh-standard", "h-qh-qinfall", "h-qh-hanchu"] },
+    { "name": "內地", "tier": 2, "req": ["qinhan:0"], "notes": ["h-qh-wudi-ru", "h-qh-xiongnu", "h-qh-silkroad", "h-qh-saltiron"] },
+    { "name": "核心", "tier": 3, "req": ["qinhan:1", "xianqin:2"], "notes": ["h-qh-shiji", "h-qh-paper", "h-qh-buddhism", "h-qh-hanfall"] }
+   ]
+  },
+  {
+   "id": "weijin",
+   "name": "竹林石窟",
+   "domain": "魏晉南北朝：分裂中的交融",
+   "layers": [
+    { "name": "外圍", "tier": 1, "req": ["qinhan:1"], "notes": ["h-wj-threek", "h-wj-jin", "h-wj-yongjia", "h-wj-nanbei"] },
+    { "name": "內地", "tier": 2, "req": ["weijin:0"], "notes": ["h-wj-jiupin", "h-wj-xiaowen", "h-wj-juntian", "h-wj-jiangnan"] },
+    { "name": "核心", "tier": 3, "req": ["weijin:1", "qinhan:2"], "notes": ["h-wj-xuanxue", "h-wj-buddhism", "h-wj-art", "h-wj-science"] }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+/* 五種互動卡（playcards.js）：quest 情境任務、spot 抓問題、predict 先猜再看、order 排順序、tune 調到剛好。
+   字級全用 em，跟著 .lk-fit（world.js fitCard）放大；配色沿用 world.css 變數。會換的文字都有隱形佔位，作答前後不跳版 */
+.pc-ghost { visibility:hidden; pointer-events:none; }
+.card .lk-fit :is(.pc-scene, .pc-note, .pc-say, .pc-pic) p { margin:0; line-height:1.6; }
+.pc-tag { font-weight:700; white-space:nowrap; }
+.pc-foot { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:14px; align-items:stretch; margin-top:14px; background:var(--panel); padding-right:14px; }
+.pc-note { display:grid; border-left:4px solid var(--sl); background:var(--panel); padding:8px 14px; line-height:1.6; color:var(--muted); transition:border-color .25s, background-color .25s; }
+.pc-note > * { grid-area:1/1; min-width:0; } .pc-live { align-self:center; outline:0; }
+.pc-note[data-k] { color:var(--muted); } .pc-note:is([data-k="ok"],[data-k="no"],[data-k="info"]) { color:var(--w); }
+.pc-note[data-k="ok"] { border-left-color:var(--g); } .pc-note[data-k="ok"] .pc-tag { color:var(--g); }
+.pc-note[data-k="no"] { border-left-color:var(--r); } .pc-note[data-k="no"] .pc-tag { color:#ff8a7a; }
+.pc-note[data-k="info"] { border-left-color:var(--lb); } .pc-note[data-k="info"] .pc-tag { color:var(--lb); }
+.pc-again { color:var(--y); } .pc-note .pc-tag.bad { color:#ff8a7a !important; } .pc-note .pc-tag.side { color:var(--y) !important; }
+.pc-live.pop { animation:pc-in .28s ease-out; }
+.pc-go { align-self:center; font-family:var(--f-pixel) !important; min-height:max(48px,2.6em); min-width:7em; padding:8px 18px; border:0; color:#1d1526; background:linear-gradient(180deg,#f3dc9a,#c9a14f); box-shadow:inset 0 1px 0 #fff4c8, inset 0 -3px 0 #8f6a2c, 0 0 0 1px #3a2a10; cursor:pointer; }
+.pc-go:hover { filter:brightness(1.06); } .pc-go:active { transform:translateY(2px); }
+.pc-go[disabled] { background:var(--sl); box-shadow:0 0 0 1px var(--dgr); color:var(--muted); cursor:default; filter:none; transform:none; } .pc-go.off { visibility:hidden; }
+.shake { animation:lk-shake .3s; }
+@keyframes pc-in { from { opacity:0; transform:translateY(8px); } }
+@keyframes pc-pop { from { opacity:.2; transform:scale(.72); } }
+
+/* ---- 情境任務 ---- */
+.card .lk-fit .pc-path { --at:0; position:relative; display:grid; grid-template-columns:repeat(var(--n),1fr); list-style:none; margin:0 0 14px; padding:3em 0 0; }
+.card .lk-fit .pc-path li { position:relative; margin:0; text-align:center; color:var(--muted); font-size:.9em; line-height:1.4; }
+.pc-path li::before { content:""; position:absolute; z-index:0; left:-50%; right:50%; top:.45em; height:4px; background:var(--sl); } .pc-path li:first-child::before { display:none; }
+.pc-path li.past + li::before { background:var(--gold); }
+.pc-path li i { position:relative; z-index:1; display:grid; place-items:center; width:1.3em; height:1.3em; margin:0 auto 4px; background:var(--nv); border:2px solid var(--gold); font-style:normal; font-size:.9em; line-height:1; color:var(--y); }
+.pc-path li.past i { background:var(--gold); } .pc-path li.on { color:var(--y); font-weight:700; } .pc-path li.on i { background:var(--y); color:var(--k); }
+.pc-me { position:absolute; top:0; left:calc((var(--at) + .5) / var(--n) * 100%); width:2.8em; height:2.9em; margin-left:-1.4em; overflow:hidden; transition:left .45s cubic-bezier(.3,.7,.3,1); }
+.pc-me img { width:3.2em; height:auto; display:block; margin-left:-.3em; }
+.pc-gates { display:grid; } .pc-gate { grid-area:1/1; min-width:0; display:flex; flex-direction:column; visibility:hidden; }
+.pc-gate.on { visibility:visible; } .pc-gate.on:not(:first-child) { animation:pc-next .32s ease-out; } /* 換關用縮放、不用橫移：橫移會讓 fitCard 誤判橫向溢出，把字縮小 */
+@keyframes pc-next { from { opacity:0; transform:scale(.96); } }
+.pc-scene { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 14px; align-items:end; margin-bottom:14px; }
+.pc-scene:has(.pc-face[hidden]) { grid-template-columns:1fr; }
+.pc-face { max-width:6.2em; height:5.2em; overflow:hidden; } .pc-face img { height:6.2em; width:auto; max-width:none; display:block; }
+.pc-scene > div { align-self:center; border:1px solid var(--gold); background:#0b0e20; padding:10px 16px; min-height:4.6em; display:flex; flex-direction:column; justify-content:center; }
+.pc-scene small { color:var(--y); font-size:.89em; } .pc-scene p { outline:0; } .card .lk-fit .pc-scene p { font-size:1.06em; }
+.pc-opts { display:grid; gap:10px; } .pc-opt { text-align:left; line-height:1.5; color:var(--w); background:var(--sl); border:2px solid var(--dgr); padding:10px 14px; min-height:52px; cursor:pointer; transition:border-color .2s, background-color .2s; }
+.pc-opt:hover:not([disabled]) { border-color:var(--y); } .pc-opt.no { border-color:var(--r); } .pc-opt.no.pick { background:var(--bad-bg); } .pc-opt.ok { background:var(--dg); border-color:var(--g); color:var(--w); } .pc-opt[disabled] { cursor:default; } .pc-opt[disabled]:not(.ok) { opacity:.6; }
+.pc-end { justify-content:center; } .card .lk-fit .pc-recap { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.card .lk-fit .pc-recap li { margin:0; border:2px solid var(--g); background:rgba(31,90,78,.35); padding:10px 14px; line-height:1.5; } .pc-recap b { display:block; color:var(--y); font-size:.89em; }
+@media (min-width:900px) { .pc-opts { grid-template-columns:repeat(var(--n),minmax(0,1fr)); } .card .lk-fit .pc-recap { grid-template-columns:repeat(auto-fit,minmax(0,1fr)); } }
+
+/* ---- 抓問題 ---- */
+.pc-spot { display:grid; gap:14px; }
+.pc-paper { background:#efe7d2; color:#241d2e; border:1px solid var(--gold); padding:4px 0 6px; }
+.pc-doc { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:0 12px; padding:6px 14px; border-bottom:2px solid #cdbf9c; font-size:.94em; } .pc-cnt { color:#8a2f28; } .pc-cnt.ok { color:#1f5a4e; font-weight:700; }
+.pc-line { display:grid; grid-template-columns:1.7em minmax(0,1fr); gap:10px; align-items:center; width:100%; text-align:left; background:none; border:0; border-bottom:1px dashed #cdbf9c; color:inherit; padding:7px 14px; min-height:max(46px,2.5em); line-height:1.5; cursor:pointer; transition:background-color .25s; }
+.pc-line:last-child { border-bottom:0; } .pc-line:hover { background:#e4d8b8; } .pc-line:focus-visible { outline-color:#8a5a00; outline-offset:-3px; }
+.pc-line i { width:1.6em; height:1.6em; display:grid; place-items:center; font-style:normal; font-weight:700; line-height:1; border:2px solid #b3a47d; color:#6d6146; }
+.pc-line.bad { background:#f3cfc4; } .pc-line.bad i { background:#a8382e; border-color:#a8382e; color:#fff; } .pc-line.bad span { text-decoration:line-through; text-decoration-color:#a8382e; text-decoration-thickness:2px; }
+.pc-line.good { background:#d5e6cd; } .pc-line.good i { background:#1f5a4e; border-color:#1f5a4e; color:#fff; } .pc-line.cur { box-shadow:inset 5px 0 0 #8a5a00; }
+.pc-side { padding:14px 18px; line-height:1.7; } .pc-side .pc-tag { display:block; } .card .lk-fit .pc-note .pc-sum { margin-top:.5em; } .card .lk-fit .pc-side .pc-sum { margin-top:.7em; border-top:1px solid var(--dgr); padding-top:.6em; } .pc-wait { color:var(--y); }
+@media (min-width:900px) { .pc-spot { grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr); } }
+
+/* ---- 先猜再看 ---- */
+.pc-bars { display:grid; gap:10px; }
+.pc-bar { display:grid; grid-template-columns:2.1em minmax(5em,9em) minmax(0,1fr) 7.6em; gap:12px; align-items:center; width:100%; text-align:left; color:var(--w); background:var(--nv); border:2px solid var(--dgr); padding:8px 12px; min-height:max(52px,3.4em); line-height:1.4; cursor:pointer; transition:border-color .2s; }
+.pc-bar:hover:not([disabled]) { border-color:var(--y); } .pc-bar.pick { border-color:var(--gold); } .pc-bar[disabled] { cursor:default; color:var(--w); }
+.pc-bar .rk { width:1.9em; height:1.9em; display:grid; place-items:center; border:2px dashed var(--gr); font-weight:700; line-height:1; } .pc-bar.pick .rk { background:var(--y); border:2px solid var(--y); color:var(--k); }
+.pc-bar .tr, .pc-met .tr { position:relative; display:block; height:1.5em; background:var(--sl); } .pc-bar .q { position:absolute; inset:0; display:grid; place-items:center; font-style:normal; line-height:1; color:var(--muted); }
+.pc-bar .fill, .pc-met .fill { display:block; height:100%; width:0; background:var(--data); transition:width .5s cubic-bezier(.2,.7,.2,1); } .open .q { visibility:hidden; }
+.pc-bar .rs { display:grid; align-content:center; min-height:2.7em; } .pc-bar .val { color:var(--y); white-space:nowrap; } .pc-bar .real { font-size:.86em; white-space:nowrap; }
+.pc-bar.hit { border-color:var(--g); } .pc-bar.hit .real { color:var(--g); } .pc-bar.miss { border-color:var(--r); } .pc-bar.miss .real { color:#ff8a7a; } .pc-bar.miss .fill { background:var(--o); }
+
+@media (min-width:900px) { .pc-bar { grid-template-columns:2.1em minmax(5em,9em) minmax(0,1fr) 11.5em; min-height:2.9em; } .pc-bar .rs { display:flex; gap:10px; align-items:center; min-height:0; } .pc-bar .val { min-width:5em; } }
+
+/* ---- 排順序 ---- */
+.card .lk-fit .pc-slots { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.card .lk-fit .pc-slots li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:center; margin:0; border:2px dashed var(--dgr); padding:5px 10px; min-height:44px; line-height:1.4; transition:border-color .2s, background-color .2s; }
+.pc-slots i { width:1.7em; height:1.7em; display:grid; place-items:center; font-style:normal; font-weight:700; line-height:1; background:var(--sl); color:var(--muted); }
+.card .lk-fit .pc-slots li.on { border-color:var(--y); } .pc-slots li.on i { background:var(--y); color:var(--k); }
+.card .lk-fit .pc-slots li.set { border:2px solid var(--g); background:rgba(31,90,78,.45); } .pc-slots li.set i { background:var(--g); color:var(--k); } .pc-slots li.set span { animation:pc-up .3s ease-out; }
+@keyframes pc-up { from { opacity:0; transform:translateY(26px); } }
+.pc-pool { display:flex; flex-wrap:wrap; gap:10px; margin:14px 0; } .pc-chip { color:var(--w); background:var(--nv); border:2px solid var(--gold); padding:8px 14px; min-height:46px; line-height:1.4; cursor:pointer; } .pc-chip:hover { border-color:var(--y); background:#1e2547; } .pc-chip.gone { visibility:hidden; }
+@media (min-width:900px) { .card .lk-fit .pc-slots { grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:10px 14px; } .card .lk-fit .pc-slots li { min-height:3.6em; } .pc-pool { justify-content:center; } }
+
+/* ---- 調到剛好 ---- */
+.pc-view { display:grid; gap:12px; border:1px solid var(--gold); background:#0b0e20; padding:12px 16px; }
+.pc-pic { display:grid; grid-template-columns:auto minmax(0,1fr); gap:16px; align-items:center; } .pc-pic .art { min-width:3.2em; text-align:center; font-size:2.6em; line-height:1.2; white-space:nowrap; } .pc-pic .art.pop { animation:pc-pop .28s ease-out; }
+.pc-pic .say { display:grid; } .pc-pic .say p { grid-area:1/1; align-self:center; }
+.pc-mets { display:grid; gap:10px; align-content:center; } .pc-met { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 10px; line-height:1.4; } .pc-met b { color:var(--y); } .pc-met .tr { grid-column:1/-1; height:.9em; overflow:hidden; } .pc-met .fill { transition-duration:.35s; } .pc-met + .pc-met .fill { background:var(--o); }
+.pc-knob { margin-top:12px; --p:0; } .pc-knob label { display:block; color:var(--c); font-size:.94em; } .pc-both { display:grid; gap:0 24px; }
+.pc-knob input { display:block; width:calc(100% - 100% / var(--n) + 34px); margin:0 auto; height:44px; background:none; -webkit-appearance:none; appearance:none; cursor:grab; }
+.pc-knob input::-webkit-slider-runnable-track { height:8px; background:linear-gradient(90deg, var(--gold) calc(var(--p) * 100%), var(--sl) 0); } .pc-knob input::-moz-range-track { height:8px; background:var(--sl); }
+.pc-knob input::-webkit-slider-thumb { -webkit-appearance:none; width:34px; height:34px; margin-top:-13px; background:radial-gradient(circle at 50% 28%, #3a2a10 0 3px, transparent 4px), linear-gradient(180deg,#f3dc9a,#c9a14f); border:2px solid #3a2a10; border-radius:50%; box-shadow:0 0 0 2px var(--y); }
+.pc-knob input::-moz-range-thumb { width:30px; height:30px; background:#e8c877; border:2px solid #3a2a10; border-radius:50%; }
+.pc-ticks { display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); } .pc-ticks button { background:none; border:0; border-bottom:3px solid transparent; color:var(--muted); min-height:44px; padding:4px 2px; line-height:1.3; cursor:pointer; } .pc-ticks .on { color:var(--y); font-weight:700; border-bottom-color:var(--y); } .pc-ticks .best { color:var(--g); border-bottom-color:var(--g); }
+@media (min-width:900px) { .pc-view { grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr); gap:28px; } .pc-both { grid-template-columns:1fr 1fr; } }
+
+@media (max-width:899px) {
+  .card .lk-fit .pc-slots { grid-template-columns:1fr 1fr; } .card .lk-fit .pc-slots li { padding:5px 8px; gap:8px; }
+  .pc-foot { grid-template-columns:1fr; gap:10px; padding:0; background:none; } .pc-go { width:100%; }
+  .pc-face { max-width:4.8em; height:4.2em; } .pc-face img { height:4.6em; } .pc-foot > .pc-go { order:-1; } .pc-gate .pc-go { order:1; } .pc-live { align-self:start; } .pc-scene > div { padding:8px 12px; }
+  .pc-bar { grid-template-columns:2em minmax(0,1fr) auto; gap:4px 10px; } .pc-bar .tr { grid-area:2/1/3/4; height:1em; } .pc-bar .rs { grid-area:1/3; width:5.4em; } .pc-bar .q { font-size:.8em; }
+  .pc-pic .art { font-size:2em; } .pc-pool { gap:8px; margin:12px 0; } .pc-chip { padding:6px 12px; }
+}
+/* 矮螢幕（1366×657）：收間距、旋鈕名稱與長條結果併排，18px 不用卡內捲 */
+@media (max-height:760px) and (min-width:900px) {
+  .pc-bars { gap:8px; } .pc-bar { padding:4px 12px; min-height:46px; }
+  .pc-view { padding:8px 16px; } .pc-knob { display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 16px; margin-top:4px; } .pc-knob label { align-self:center; } .pc-ticks { grid-column:2; } .pc-knob .pc-ticks button { padding:0; }
+  .pc-foot { margin-top:8px; } .card .lk-fit .pc-note .pc-sum { margin-top:.2em; } .card .lk-fit .lk-q { margin-bottom:8px; line-height:1.5; }
+}
+@media (prefers-reduced-motion:reduce) { .pc-live.pop, .shake, .pc-pic .art.pop, .pc-slots li.set span, .pc-gate.on:not(:first-child) { animation:none; } .pc-me, .pc-bar .fill, .pc-met .fill, .pc-note, .pc-opt, .pc-line, .pc-bar, .pc-slots li { transition:none !important; } }

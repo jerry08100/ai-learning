@@ -1,15 +1,26 @@
-# iPAS AI 應用規劃師 模擬考練習
+# 知識世界
+
+免費的知識學習網站，用像素地圖把知識拆成一則一則的短課，不用註冊就能學。
+
+- **地球永續國**：氣候治理、碳盤查、碳足跡、節能、綠電與碳權。
+- **華夏史國**：中國歷史通識，已開放先秦、秦漢、魏晉南北朝三區，其餘建設中。
+- **AI 智能國**：AI 基礎觀念、機器學習、資料、治理、生成式 AI 與導入，另有 Claude 工具和網路協定兩座小島。
+- **演武島**：永續國與 AI 國各有一座，依據 iPAS 歷屆考題建置，用題目檢查自己學會了沒。
+
+學習方式：選一區，讀完每一則、做小檢查，整層讀完再挑戰試煉，通過就開放後面的內容。進度存在瀏覽器，用同步碼可以跨裝置接著學。
 
 **線上版：https://jerry08100.github.io/ai-learning/**
 
-> **這是個人化 fork。** 本站 fork 自 [`yazelin/ipas-ai-quiz`](https://github.com/yazelin/ipas-ai-quiz)（原作者 林亞澤，程式碼 MIT）。題庫、解析、資料維護與考生社群都留在上游，本 fork 只做兩處客製：
+> **來源。** 演武島（題庫練習）fork 自 [`yazelin/ipas-ai-quiz`](https://github.com/yazelin/ipas-ai-quiz)（原作者 林亞澤，程式碼 MIT）。題庫、解析、資料維護與考生社群都留在上游，本 fork 只做兩處客製：
 >
 > - **預設初級**：第一次進站時「練習範圍」預設只勾初級（科目 1、2）；要練中級自己勾就好，之後會記住你的選擇。
-> - **部署網址**：部署在 <https://jerry08100.github.io/ai-learning/>（`canonical` / `og:url` 指到這裡；雲端同步 worker 未接，`SYNC_URL` 留空＝純本機）。
+> - **部署網址**：部署在 <https://jerry08100.github.io/ai-learning/>（`canonical` / `og:url` 指到這裡；AI 國與地圖進度有雲端同步，後端在 `04_同步後端/`；淨零碳演武島只存本機）。
 >
 > 上游原站：<https://yazelin.github.io/ipas-ai-quiz/> ｜ 上游 repo：<https://github.com/yazelin/ipas-ai-quiz>
 
-iPAS「AI 應用規劃師（初級・中級）」的線上模擬考刷題網頁。**790 題官方試題**（歷屆公告 611 + 學習指引範例 179），皆官方答案，可依來源分開練。
+## 演武島（題庫練習）
+
+以下說明 AI 演武島，內容依據 iPAS「AI 應用規劃師（初級・中級）」考題建置。**790 題官方試題**（歷屆公告 611 + 學習指引範例 179），皆官方答案，可依來源分開練。
 
 純靜態前端（vanilla JS，無框架、無 build），進度存在瀏覽器 localStorage;**免帳號、可離線、可裝成手機 App**。雲端同步與每日推播提醒由一個選用的 Cloudflare Worker 提供。
 

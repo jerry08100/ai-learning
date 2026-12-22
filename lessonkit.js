@@ -4,6 +4,7 @@
 // 名詞卡、陷阱卡、記憶點由 world.js 用知識點既有的 terms／pitfalls 與 memo 自動接在最後。
 
 import { makeStage, headWidth, HEAD_MAX } from './stage.js';
+import { playCards, checkPlay, PLAY_KIND } from './playcards.js';
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // 顯示用文字處理（只動顯示，不改 json）：數字＋單位、數值範圍、（英文縮寫）、英文縮寫＋接著的中文詞 包 nowrap，數字與 % 之間不留空格
 const UNIT = '億美元|億度|億元|億噸|億|萬噸|萬|千公噸|公噸|公斤|噸|元|年|月|日|度|倍|成|公里|公頃|千瓦|兆瓦|美元|個|項|國|次|期|名|%|％';
@@ -35,6 +36,8 @@ const seeIt = (e) => requestAnimationFrame(() => e.isConnected && e.scrollIntoVi
 
 // ---- 講師：每區一位現代職場角色（2026-12-03 美術全面換，立繪在 assets/stage/npc-<區>.webp）----
 const NPC = {
+  // 華夏史國
+  xianqin: '考古學家 岳山', qinhan: '策展人 雲舒', weijin: '藝術史研究員 竹川',
   // 地球永續國
   climate: '議員 葛蘭', disclose: '永續揭露經理 瑪琳', inventory: '碳盤查師 阿哲', footprint: '碳足跡分析師 苔絲',
   energy: '節能技師 老鐵', renew: '綠電工程師 莉亞', carbon: '碳資產分析師 柏恩',
@@ -224,8 +227,10 @@ const K = {
 };
 function shuffle(a) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-export const KIND = { talk: '對話', guess: '先猜猜看', compare: '圖解', cards: '圖解', flow: '圖解', sort: '分類小遊戲', timeline: '時間軸', calc: '互動小算盤', balance: '圖解', toggles: '圖解', text: '重點' };
-export const GATED = new Set(['talk', 'guess', 'sort', 'timeline']);
+Object.assign(K, playCards({ tx, h, shuffle, seeIt })); // 情境任務、抓問題、先猜再看、排順序、調到剛好（playcards.js）
+
+export const KIND = { ...PLAY_KIND, talk: '對話', guess: '先猜猜看', compare: '圖解', cards: '圖解', flow: '圖解', sort: '分類小遊戲', timeline: '時間軸', calc: '互動小算盤', balance: '圖解', toggles: '圖解', text: '重點' };
+export const GATED = new Set(['talk', 'guess', 'sort', 'timeline', ...Object.keys(PLAY_KIND)]);
 export function mount(b, el, ctx, done) {
   if (b.title) el.append(h('h3', 'lk-h', esc(b.title)));
   K[b.type](b, el, ctx, done);
@@ -250,6 +255,7 @@ export function validate(id, L) {
   L.blocks.forEach((b, i) => {
     if (!K[b.type]) return at(i, `未知類型 ${b.type}`);
     try {
+      if (PLAY_KIND[b.type]) checkPlay(b).forEach((m) => at(i, m));
       if (b.type === 'talk') { if (!b.lines?.length || b.lines.some((l) => !['npc', 'me'].includes(l[0]) || !l[1] || (l[2] != null && typeof l[2] !== 'string'))) at(i, 'lines 格式要是 [["npc"|"me","台詞","畫面指令（可省略）"]]'); }
       if (b.type === 'talk') for (const [j, l] of b.lines.entries()) for (const tk of String(l[2] || '').split(/\s+/).filter(Boolean)) { // 畫面指令：關鍵字或純 emoji；n= 的數字要出自這句台詞
         const m = /^n=(.*)$/.exec(tk), tt = /^t=(.+)$/.exec(tk);

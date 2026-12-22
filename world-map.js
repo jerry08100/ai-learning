@@ -4,7 +4,7 @@
 // 地形是固定種子產生，每次長得一樣。繪製分三層：
 //   靜態層（地形、道路、建物、樹）整張只畫一次，模組層級快取；
 //   底圖＝靜態層＋未開放區的動畫物件（停在第 0 幀）＋迷霧，只在開放狀態改變時重畫；
-//   每幀只疊開放區的動畫物件（風車、水車、旗子、煙、浪花、羊、船）與勇者、驚嘆號。
+//   每幀只疊開放區的動畫物件（風車、水車、旗子、煙、羊、船）與勇者、驚嘆號。
 // 柔光、光暈、景深由 fx.js 疊在上面。
 
 import { lightPass } from './map-light.js';
@@ -460,7 +460,7 @@ for (let gy = 4; gy < H; gy += 9) for (let gx = 4; gx < W; gx += 10) {
 }
 
 // ---- 靜態層（整張只畫一次）----
-let STATIC = null, FOGN = null, CLIFF = null;
+let STATIC = null, FOGN = null;
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return 0xff000000 | ((n & 255) << 16) | (n & 0xff00) | (n >> 16); };
 function paintTerrain(ctx) {
   const img = ctx.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
@@ -519,8 +519,7 @@ function buildStatic() {
     for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) if (d[(y * w + x) * 4 + 3] > 90 || d[((y + 1) * w + x + 1) * 4 + 3] > 90) { const i = cellAt(X0 + x, Y0 + y); if (i >= 0) OWN[i] = r; } });
   // 迷霧雜訊：一次算好
   FOGN = new Float32Array(N); for (let i = 0; i < N; i++) { const x = i % AW, y = (i / AW) | 0; FOGN[i] = fbm(x / 1.6 + 300, y / 1.6); }
-  // 會動的浪花：海岸外第二圈的美術點
-  LMK = lmMask(); CLIFF = []; for (let i = 0; i < N; i++) if (REG[i] < 0 && DO[i] === 2 && hash(i, 3) > 0.55 && !LMK[i] && !LMK[i + 1]) CLIFF.push(i);
+  LMK = lmMask();
 }
 
 // ---- 勇者與驚嘆號 ----
@@ -603,8 +602,6 @@ export function makeMap(canvas) {
     draw({ open, marks, hero: heroId, frame, walk }) { // walk＝換區走路中的位置 { x, y, sea, step }
       const k = JSON.stringify(open); if (k !== key) { key = k; buildBase(open); }
       g = ctx; ctx.drawImage(base, 0, 0);
-      for (let n = 0; n < CLIFF.length; n++) { const i = CLIFF[n]; if (((n * 7 + frame) % 11) < 2) rect((i % AW) * 2, ((i / AW) | 0) * 2, 4, 2, 'rgba(232,248,242,.75)'); }
-      for (let s = 1; s < RIVER.length; s++) { const [x1, y1] = RIVER[s - 1], [x2, y2] = RIVER[s]; for (let t = (frame % 4) / 4; t < 1; t += 0.5) { const X = (x1 + (x2 - x1) * t) * T, Y = (y1 + (y2 - y1) * t) * T; const i = cellAt(X | 0, Y | 0); if (i >= 0 && WAT[i] === 1 && !LMK[i - 1] && !LMK[i] && !LMK[i + 1]) rect(X - 2, Y, 4, 1, '#c2eaea'); } }
       for (const id of IDS) if (open[id]) SET[id].anim.forEach((a) => a(frame));
       if (open.plain) { const [x, y] = P0('plain'); [[-100, 56, 0], [-86, 62, 2], [-92, 50, 4], [-76, 54, 1]].forEach(([dx, dy, p], i) => sheep(Math.round(x + dx + Math.sin((frame + p) / 3) * 5), y + dy, frame + i)); }
       const bob = frame % 2;

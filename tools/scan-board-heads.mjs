@@ -4,10 +4,10 @@ import { readFileSync } from 'node:fs';
 import { boardPlan, headWidth, HEAD_MAX } from '../stage.js';
 import { DEMOS } from '../board-demos.js';
 const rd = (f) => JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'));
-const N = new Map([...rd('knowledge.json').notes, ...rd('claude-notes.json'), ...rd('net-notes.json'), ...rd('earth-notes.json')].map((n) => [n.id, n]));
+const N = new Map([...rd('knowledge.json').notes, ...rd('claude-notes.json'), ...rd('net-notes.json'), ...rd('earth-notes.json'), ...rd('history-notes.json')].map((n) => [n.id, n]));
 const all = process.argv.includes('--all'), bad = []; let lines = 0, heads = 0;
 const clean = (s) => String(s).replace(/(\d)\s+([%％])/g, '$1$2');
-for (const f of ['ai-lessons.json', 'earth-lessons.json']) {
+for (const f of ['ai-lessons.json', 'earth-lessons.json', 'history-lessons.json']) {
   for (const [id, LK] of Object.entries(rd(f))) {
     const n = N.get(id) || {};
     // 同 world.js lesson() 的 boardTerms

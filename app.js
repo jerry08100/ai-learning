@@ -1,5 +1,6 @@
 import { nextBox, isMastered, scoreExam, progressStats, wrongQuestionIds, toMarkdown, reviewPriority, MASTER_BOX,
   BANKS, LEVELS, isOfficial, bankOf, levelOf, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions } from './core.js';
+import { markExp, kNorm, knowIndex, notesFor as kNotesFor } from './kmatch.js';
 
 // 同一支程式跑兩座演武島：practice.html（AI 智能國，iPAS AI 應用規劃師）、earth-practice.html（地球永續國，iPAS 淨零碳規劃管理師）
 const EARTH = document.documentElement.dataset.quiz === 'earth';
@@ -14,8 +15,7 @@ const view = $('#view');
 let DATA = { meta: {}, questions: [] };
 let CONCEPTS = [];
 let KNOW = [];                 // 知識延伸：knowledge.json 的 notes
-const KTOPIC = new Map();      // 正規化 topic → notes（主要掛載）
-const KCHAP = new Map();       // chapter → notes（topic 沒中時的退路）
+let KIDX = knowIndex([]);      // 知識點索引（kmatch.js）：正規化 topic → notes、chapter → notes
 const KBYQ = new Map();        // 題目 id → notes：知識大陸 world-pool.json 逐題判斷過的對應，有就優先用
 let EXAMINFO = null;
 // 永續國題庫：earth-quiz.json＋earth-notes.json 轉成跟 questions.json 一樣的形狀（level／round／subject／source），
@@ -281,65 +281,11 @@ const ICO_OK = SVG('M9.9997 15.1709L19.1921 5.97852L20.6063 7.39273L9.9997 17.99
 const ICO_NO = SVG('M11.9997 10.5865L16.9495 5.63672L18.3637 7.05093L13.4139 12.0007L18.3637 16.9504L16.9495 18.3646L11.9997 13.4149L7.04996 18.3646L5.63574 16.9504L10.5855 12.0007L5.63574 7.05093L7.04996 5.63672L11.9997 10.5865Z');
 // 半形標點接在中文字旁邊時換成全形（資料裡的 meta.note 有這種寫法）
 const zhPunct = (t) => String(t).replace(/([\u3400-\u9fff）」』])\s*,/g, '$1，').replace(/([\u3400-\u9fff）」』])\s*;/g, '$1；').replace(/;(?=[\u3400-\u9fff])/g, '；').replace(/,(?=[\u3400-\u9fff])/g, '，');
-// 解析顯示用:在「。/；後面的 (A)-(D) 選項分析」與「記憶點」前斷行並加粗,把長段落變條列(不動資料)
-function formatExp(text) {
-  return zhWords(nb(esc(text))
-    // 學習指引題＝官方原文＋本站補充,兩段之間與補充的第一個選項都要斷開(官方原文結尾不一定有句號)
-    .replace(/\s*(本站補充：)\s*/g, '<br>$1')
-    .replace(/(本站補充：)\s*([(（][A-DＡ-Ｄ][)）])/g, '$1<br>$2')
-    .replace(/([。；])\s*([(（][A-DＡ-Ｄ][)）])/g, '$1<br>$2')
-    // 組合題/程式碼題不用 (A) 而是寫「原因 A：」「選項 B 的」,沒這條會整段擠成密文
-    .replace(/([。；])\s*(原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ])/g, '$1<br>$2')
-    .replace(/([。；])\s*(核心概念|核心記憶點|記憶點|干擾項設計理由|延伸考點|出處：)/g, '$1<br>$2') // 後三個是 ipasAI 題的段落標題
-    .replace(/(^|<br>)\s*(正解\s*[(（][A-DＡ-Ｄ][)）]|本站補充|[(（][A-DＡ-Ｄ][)）]|原因\s*[A-DＡ-Ｄ]|選項\s*[A-DＡ-Ｄ]|核心概念|核心記憶點|記憶點|干擾項設計理由|延伸考點)/g, '$1<strong>$2</strong>'));
-}
+// 解析顯示用：斷行加粗規則在 kmatch.js（與知識大陸共用），這裡再包本頁的跳脫、英文詞不斷行、中文斷詞
+const formatExp = (text) => zhWords(markExp(nb(esc(text))));
 // ---- 知識延伸（knowledge.json）----
-// 每題掛 0~2 則延伸知識:先用 topic 對應(精準),沒中才退回 chapter(概括)。索引在載入時建一次。
-const kNorm = (s) => String(s || '').toLowerCase().replace(/\s+/g, '');
-function buildKnowIndex() {
-  KTOPIC.clear(); KCHAP.clear();
-  for (const n of KNOW) {
-    for (const t of n.topics || []) {
-      const k = kNorm(t); if (!k) continue;
-      if (!KTOPIC.has(k)) KTOPIC.set(k, []);
-      if (!KTOPIC.get(k).includes(n)) KTOPIC.get(k).push(n);
-    }
-    for (const c of n.chapters || []) {
-      if (!KCHAP.has(c)) KCHAP.set(c, []);
-      KCHAP.get(c).push(n);
-    }
-  }
-}
-// chapter 退路的相關度排序:同一章節常對到十幾則,照檔案順序取前兩則會掛出不相干的知識點
-// (例：問 TCO 的題目掛到「可解釋 AI」)。改用題幹/選項/解析與知識點關鍵字的重疊數排序。
-// 太常見的字沒有鑑別力:「ai」出現在 36% 的題目裡、「訓練」36%、「in」25%,拿它們當命中證據
-// 等於整章亂掛(2026-09-16 驗收實測:322 題課程題單靠「ai」就被掛上同一張卡)。
-// 門檻＝在題庫的出現率超過 15%;tools/check-knowledge.mjs 會重算出現率,超標又不在這張表就 WARN。
-const K_STOP = new Set(['ai', '訓練', 'in', '輸出']); // 輸出：2026-12 題庫出現率 17%
-const kKeys = (n) => n._keys || (n._keys = [...new Set([
-  ...(n.topics || []),
-  ...String(n.title || '').split(/[\s,，、：:（）()／/]+/),
-])].map(kNorm).filter((s) => s.length >= 2 && !K_STOP.has(s)));
-function rankByRelevance(list, q) {
-  const hay = kNorm(`${q.question}${(q.options || []).join('')}${q.explanation || ''}`);
-  return list
-    .map((n, i) => ({ n, i, s: kKeys(n).reduce((a, k) => a + (hay.includes(k) ? 1 : 0), 0) }))
-    .sort((a, b) => b.s - a.s || a.i - b.i);
-}
-// 每題掛 0~2 則:topic 命中就直接用(已是精準對應);走 chapter 退路只取真的有關鍵字重疊的,
-// 零重疊就不掛 —— 覆蓋率不是目的,相關才是。
-//
-// 2026-09-16 修回歸:原本零重疊會退而求其次掛「章節的第一則」以湊到 100% 覆蓋,結果 1843 題
-// 課程題的六個章節各只對到一則知識點,整章數百題都掛同一張卡且多半不對題
-// (問音訊特徵提取 → 掛「機器學習的四種學習類型」),使用者回報「裡面全部都是一樣的內容」。
-function notesFor(q) {
-  if (KBYQ.has(q.id)) return KBYQ.get(q.id).slice(0, 2); // ponytail: 沒在對應表的題目退回舊的 topic/章節規則
-  const exact = KTOPIC.get(kNorm(q.topic));
-  if (exact) return exact.slice(0, 2);
-  const pool = KCHAP.get(q.chapter);
-  if (!pool) return [];
-  return rankByRelevance(pool, q).filter((x) => x.s > 0).slice(0, 2).map((x) => x.n);
-}
+// 每題掛 0~2 則延伸知識：對應規則在 kmatch.js（world-pool／note → topic → chapter＋關鍵字）。索引在載入時建一次。
+const notesFor = (q) => kNotesFor(q, KIDX, KBYQ);
 // 一則知識的內容(延伸頁與題卡共用)
 function noteBodyHtml(n) {
   const paras = String(n.body || '').split('\n').filter(Boolean).map((t) => `<p>${tx(t)}</p>`).join('');
@@ -535,10 +481,10 @@ const EXAMS = EARTH
   ? [['初級', 'iPAS 淨零碳規劃管理師・初級'], ['中級', 'iPAS 淨零碳規劃管理師・中級']]
   : [['初級', 'iPAS AI 應用規劃師・初級'], ['中級', 'iPAS AI 應用規劃師・中級']];
 const examName = () => (EXAMS.find(([k]) => k === store.exam) || [])[1] || '';
-const examBar = () => `<p class="exam-bar">目前考試：<b>${esc(examName())}</b> <button type="button" class="linkish" data-exam-x>換考試</button></p>`;
+const examBar = () => `<p class="exam-bar">目前級別：<b>${esc(examName())}</b> <button type="button" class="linkish" data-exam-x>換級別</button></p>`;
 function wireExamBar() { view.querySelectorAll('[data-exam-x]').forEach((b) => (b.onclick = examPick)); }
 function drawTitle() {
-  $('#title').innerHTML = `<span class="t-main">${EARTH ? '淨零碳演武島' : 'AI 演武島'}</span><span class="t-sub">${esc(examName() || (EARTH ? 'iPAS 淨零碳規劃管理師模擬考' : 'iPAS AI 應用規劃師模擬考'))}</span>`;
+  $('#title').innerHTML = `<span class="t-main">${EARTH ? '淨零碳演武島' : 'AI 演武島'}</span><span class="t-sub">${esc(examName() || (EARTH ? '依據 iPAS 官方考題建置' : '依據 iPAS 歷屆考題建置'))}</span>`;
 }
 function setExam(k) {
   store.exam = k; store.lv = k; store.subs = null;
@@ -548,7 +494,7 @@ function setExam(k) {
 function examPick() {
   setNav('');
   view.innerHTML = `<section class="card exam-pick">
-    <div class="ttl"><h2>選考試</h2><p class="muted">先選你要準備的證照。練習、背題、模擬考都只出這張證照的題目，之後隨時可以換。</p></div>
+    <div class="ttl"><h2>選級別</h2><p class="muted">題目依 iPAS 考試分成初級和中級。選好之後，練習、背題、模擬考都只出這個級別的題目，隨時可以換。</p></div>
     <div class="exam-grid">${EXAMS.map(([k, name]) => {
       const off = DATA.questions.filter((q) => q.level === k && OFFICIAL_SRC(q)), all = DATA.questions.filter((q) => q.level === k).length;
       return `<button type="button" class="exam-card${k === store.exam ? ' on' : ''}" data-exam="${esc(k)}"><b>${esc(name)}</b>
@@ -582,7 +528,7 @@ function home() {
       <div id="range-picker">${rangePickerHtml()}</div></div>
       <div class="form-row">
         <label><span>關鍵字（選填）</span>
-          <input id="pr-kw" placeholder="例如 RAG、特徵工程、Transformer">
+          <input id="pr-kw" placeholder="例如 ${EARTH ? '碳盤查、SBTi、綠電' : 'RAG、特徵工程、Transformer'}">
         </label>
         <label><span>出題方式</span>
           <select id="pr-mode">
@@ -636,7 +582,7 @@ function runPractice(pool, opts = {}) {
   const sessionWrong = [];
   const results = []; // 本組每題的對錯（右欄進度條用）
   if (!pool.length) {
-    view.innerHTML = `<section class="card"><p>沒有符合的題目。</p></section>`;
+    view.innerHTML = `<section class="card"><p>沒有符合的題目，換個科目或關鍵字再試。</p></section>`;
     return;
   }
   const render = () => {
@@ -969,7 +915,7 @@ function stats() {
     { on: strk >= 3, t: '連續 3 天' },
     { on: strk >= 7, t: '連續 7 天' },
     { on: strk >= 30, t: '連續 30 天' },
-    { on: recAcc != null && recAcc >= 80, t: '近期 80% 命中' },
+    { on: recAcc != null && recAcc >= 80, t: '近期答對 80%' },
     { on: [...byCh.values()].some((c) => c.total > 0 && c.mastered === c.total), t: '某範圍全掌握' },
   ];
   const LOCK = '<svg class="lk" viewBox="0 0 10 10" aria-hidden="true"><path d="M3 0h4v1h1v3h1v6H1V4h1V1h1zm1 1v3h2V1zM4 6h2v2H4z" fill-rule="evenodd"/></svg>'; // 像素鎖頭（10×10 格）
@@ -1034,7 +980,7 @@ function settings() {
       <div class="ttl"><h2>設定</h2></div>
       <div class="set-grid"><div class="set-sec">
       <h3>安裝成 App</h3>
-      <p class="muted">裝起來有 App icon、可全螢幕、離線也能刷。</p>
+      <p class="muted">裝好後可以從桌面或主畫面直接打開，全螢幕使用，沒網路也能練習。</p>
       <button id="set-install">安裝</button>
       <span id="set-install-msg" class="muted"></span>
 
@@ -1053,17 +999,17 @@ function settings() {
       <button id="rem-test">傳測試通知</button>
       <span id="rem-msg" class="muted"></span>` : ''}
       </div><div class="set-sec">
-      <h3>同步碼</h3>
+      <h3>${SYNC_URL ? '同步碼' : '換裝置'}</h3>
       <p class="muted">${SYNC_URL
-        ? '平常背景自動同步（答完題、切走 App、打開本頁時都會上傳；停在畫面沒動則最多 30 秒補傳一次）。換新裝置時：先在舊裝置打開這頁（會上傳），再到新裝置輸入這組碼。世界地圖兩國的關卡進度也跟著這組碼同步。'
-        : EARTH ? '永續國題庫的進度只存在這台裝置，換裝置請用下方「匯出/匯入」轉移。世界地圖的關卡進度則用 AI 智能國題庫練習「設定」頁的同步碼同步。' : '雲端同步尚未啟用（需在 app.js 填入 Worker 網址）。目前可用下方「匯出/匯入」轉移。'}</p>
-      <p class="code" id="code">${esc(store.syncCode)}</p>
-      <label>在新裝置輸入既有同步碼
+        ? '練習紀錄會自動存一份到雲端。換裝置時，先在舊裝置打開這一頁，再到新裝置輸入這組碼，就能接著練。兩個國家的地圖進度也跟著這組碼同步。'
+        : EARTH ? '淨零碳演武島的紀錄只存在這台裝置，換裝置請用這一頁的「匯出進度」和「匯入進度」搬過去。地圖進度可以用同步碼同步，在首頁右上角的「說明與設定」裡。' : '目前沒有開放雲端同步，換裝置請用這一頁的「匯出進度」和「匯入進度」搬過去。'}</p>
+      ${SYNC_URL ? `<p class="code" id="code">${esc(store.syncCode)}</p>
+      <label>輸入另一台裝置的同步碼
         <input id="code-in" placeholder="例如 fox-river-82">
       </label>
       <button id="code-set">套用此碼</button>
-      ${SYNC_URL ? '<button id="sync-now">立即同步</button>' : ''}
-      <span id="sync-msg" class="muted"></span>
+      <button id="sync-now">立即同步</button>
+      <span id="sync-msg" class="muted"></span>` : ''}
       </div><div class="set-sec">
       <h3>備份 / 轉移</h3>
       <button id="exp">匯出進度（JSON）</button>
@@ -1072,11 +1018,11 @@ function settings() {
       <button id="exp-md">匯出筆記（Markdown）</button>
 
       <h3>重設統計</h3>
-      <p class="muted">把作答統計歸零、重新練到 100%，但<strong>保留你的筆記與星標</strong>。</p>
+      <p class="muted">把正確率、錯題本和練習天數歸零重來，<strong>筆記和星標會留著</strong>。</p>
       <button id="reset-stats">重設統計（保留筆記與星標）</button>
 
       <h3 class="danger">重設</h3>
-      <button class="danger" id="reset">清除本機所有進度</button>
+      <button class="danger" id="reset">清除這台裝置的所有進度</button>
       </div></div>
     </section>`;
   const insBtn = $('#set-install'), insMsg = $('#set-install-msg');
@@ -1126,7 +1072,7 @@ function settings() {
       $('#rem-msg').textContent = r.ok ? '已傳送，看通知有沒有跳出' : (j.error === 'not_subscribed' ? '請先「開啟提醒」' : '失敗：' + (j.error || r.status));
     } catch { $('#rem-msg').textContent = '傳送失敗'; }
   };
-  $('#code-set').onclick = async () => {
+  if ($('#code-set')) $('#code-set').onclick = async () => {
     const v = $('#code-in').value.trim();
     if (!v) return;
     store.syncCode = v;
@@ -1139,7 +1085,7 @@ function settings() {
     $('#sync-msg').textContent = '同步中…';
     const pulled = await pullSync();
     const pushed = await pushSync();
-    $('#sync-msg').textContent = pushed || pulled ? '已同步' : '同步失敗（檢查網路或同步碼）';
+    $('#sync-msg').textContent = pushed || pulled ? '已同步' : '同步失敗，請檢查網路或同步碼';
     if (pulled) setTimeout(settings, 600);
   };
   $('#exp').onclick = () => download('ipas-progress.json', JSON.stringify(store, null, 2), 'application/json');
@@ -1151,17 +1097,17 @@ function settings() {
     try {
       const s = JSON.parse(await f.text());
       if (s && s.q) { store = s; save(); alert('已匯入。'); home(); }
-      else alert('檔案格式不符。');
-    } catch { alert('讀取失敗。'); }
+      else alert('這個檔案讀不了，請選從這裡匯出的進度檔（.json）。');
+    } catch { alert('檔案讀取失敗，請再試一次。'); }
   };
   $('#reset').onclick = async () => {
-    if (!confirm('確定清除本機所有作答進度與筆記？')) return;
+    if (!confirm('確定要清除這台裝置上的所有作答紀錄和筆記嗎？想留備份，請先按「匯出進度」。')) return;
     store = { v: 1, syncCode: makeCode(), codeFresh: true, q: {} };
     await ensureFreshCode(); // 新碼先查重,再 save(save 會標 dirty 上傳)
     save(); settings();
   };
   $('#reset-stats').onclick = () => {
-    if (!confirm('重設統計？掌握度、正確率、錯題本、打卡、趨勢都歸零；保留筆記、星標與設定。')) return;
+    if (!confirm('確定要重設統計嗎？掌握度、正確率、錯題本、連續天數和每日題數都會歸零；筆記、星標與設定會留著。')) return;
     for (const id in store.q) {
       const p = store.q[id];
       if (p.note || p.starred) store.q[id] = { box: 1, attempts: 0, correct: 0, wrong: 0, note: p.note || '', starred: !!p.starred };
@@ -1180,7 +1126,7 @@ function knowledge() {
   const subjects = ['全部', ...new Set(KNOW.map((n) => n.subject))];
   view.innerHTML = `
     <section class="card">
-      <div class="ttl"><h2>知識庫</h2><p class="muted">考題之外的觀念延伸，每則附可查證出處。練習與背題頁的題目下方也會掛上對應的這幾則。</p></div>
+      <div class="ttl"><h2>知識庫</h2><p class="muted">地圖上的知識點集中放在這裡，方便查找，每則都附出處。練習和背題時，題目下方也會列出相關的幾則。</p></div>
       ${KNOW.length ? `
       <div class="kfilter">
         <div class="chips" id="k-lv">${['全部', '初級', '中級'].map((x) =>
@@ -1189,10 +1135,10 @@ function knowledge() {
           <select id="k-subj">${subjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}</select>
         </label>
         <label class="ksel">搜尋
-          <input id="k-kw" type="search" placeholder="關鍵字，例如 RAG、過擬合">
+          <input id="k-kw" type="search" placeholder="關鍵字，例如 ${EARTH ? '碳費、綠電' : 'RAG、過擬合'}">
         </label>
         <p class="muted" id="k-count"></p>
-      </div>` : '<p class="bad">knowledge.json 尚未載入。</p>'}
+      </div>` : '<p class="bad">知識點沒有載入成功，請重新整理再試一次。</p>'}
     </section>
     <div id="k-list" class="cards"></div>`;
   if (!KNOW.length) return;
@@ -1252,7 +1198,7 @@ async function boot() {
   }
   if (!EARTH) try { CONCEPTS = ((await fj('concepts.json')).cards) || []; } catch { CONCEPTS = []; }
   if (!EARTH) try { KNOW = ((await fj('knowledge.json')).notes) || []; } catch { KNOW = []; }
-  buildKnowIndex();
+  KIDX = knowIndex(KNOW);
   if (!EARTH) try { const wp = await fj('world-pool.json'), KM = new Map(KNOW.map((n) => [n.id, n]));
     for (const [nid, qids] of Object.entries(wp)) { const n = KM.get(nid); if (n) for (const qid of qids) { if (!KBYQ.has(qid)) KBYQ.set(qid, []); KBYQ.get(qid).push(n); } }
   } catch { KBYQ.clear(); }
