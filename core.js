@@ -191,6 +191,11 @@ export function learned(st, id, left, now = Date.now()) {
 // 狀態只認 ok／rv，其他值（壞檔、別人亂寫的雲端資料）丟掉：s 會直接拿去當畫面的 class
 export function fixFail(st) { for (const [id, v] of Object.entries(st.notes || {})) if (v?.s === 'fail') v.s = 'rv'; else if (v?.s !== 'ok' && v?.s !== 'rv') delete st.notes[id]; }
 // 待複習但清單裡沒有題的知識點（舊 fail 轉來的）：補進該則的題（qsOf 回傳該則題目，取前 k 題，各台挑到的一樣；回傳 null＝這則資料沒載到，先跳過）；沒題可出就直接算熟練
+// 同一組（q.dup 相同，world-dup.json）是換句話說的同一題：每組先各出一題，其餘排到最後
+export function spreadDup(qs) {
+  const seen = new Set(), rest = [];
+  return [...qs.filter((q) => { if (q.dup === undefined) return true; if (seen.has(q.dup)) { rest.push(q); return false; } return seen.add(q.dup); }), ...rest];
+}
 export function rvFill(st, qsOf, k = 2, t = Date.now()) {
   const has = new Set(rvPending(st).map((x) => x.n)); let changed = false;
   for (const [n, v] of Object.entries(st.notes || {})) if (v?.s === 'rv' && !has.has(n)) {

@@ -71,6 +71,12 @@ for (const [nid, ids] of Object.entries(WP)) {
   if (!seen.has(nid)) fail.push(`world-pool.json: 知識點 ${nid} 不存在`);
   for (const id of ids) { if (!qids.has(id)) fail.push(`world-pool.json: ${nid} 指到不存在的題目 ${id}`); inWP.add(id); }
 }
+// world-dup.json：換句話說的同組題，抽題時不一起出現；一題只能在一組，且都要是地圖用得到的題
+const dupSeen = new Set();
+for (const g of JSON.parse(fs.readFileSync('world-dup.json', 'utf8'))) {
+  if (g.length < 2) fail.push(`world-dup.json: 只有一題的組 ${g}`);
+  for (const id of g) { if (!inWP.has(id) || dupSeen.has(id)) fail.push(`world-dup.json: ${id} 不在對應表或重複列組`); dupSeen.add(id); }
+}
 let wpHit = 0, noteHit = 0, tHit = 0, fbHit = 0, fbNone = 0;
 const bySrc = new Map();
 for (const q of Q.questions) {

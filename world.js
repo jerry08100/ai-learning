@@ -5,7 +5,7 @@
 // 進度只存在本機，不碰主站的練習進度與同步；兩國互不解鎖。
 
 import { mountFx } from './fx.js';
-import { mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill, fadeFix, fadedIds, isFaded, fadeUp, learned } from './core.js';
+import { mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill, fadeFix, fadedIds, isFaded, fadeUp, learned, spreadDup } from './core.js';
 import { mount, termsCard, trapsCard, KIND, GATED, tx } from './lessonkit.js';
 import { markExp, knowIndex, notesFor } from './kmatch.js';
 
@@ -22,7 +22,8 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // 解析斷行與粗體：規則在 kmatch.js（與題庫練習頁共用）
 const unesc = (s) => s.replace(/&(amp|lt|gt|quot);/g, (_, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"' }[k]));
 // 標記之間的文字交給 lessonkit 的 tx() 插詞邊界 <wbr>（CSS .fb keep-all），解析不再把「基線」拆成兩行
-const formatExp = (t) => markExp(esc(t)).split(/(<[^>]+>)/).map((p, i) => (i % 2 || !p ? p : tx(unesc(p)))).join('');
+// 地圖裡不用「記憶點」這種備考說法，顯示時換成「一句話記住」；題庫練習頁照舊（資料不動）
+const formatExp = (t) => markExp(esc(t)).replace(/(核心)?記憶點/g, '一句話記住').replace(/延伸考點/g, '延伸重點').split(/(<[^>]+>)/).map((p, i) => (i % 2 || !p ? p : tx(unesc(p)))).join('');
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); };
 
@@ -157,7 +158,7 @@ function showMap() {
     t.innerHTML = regionOpen(r) ? `${esc(r.name)}<span class="seg">${segs(c, 8)}</span>` : `${LOCK}${esc(r.name)}`;
     t.setAttribute('aria-hidden', 'true'); wrap.appendChild(t);
     if (r.id === ST.cur) { // 目前所在區域：聚落上方插一支會跳的「你在這裡」旗標（使用者 2026-11-15：只有小人看不出在哪）
-      t.classList.add('here'); const pin = document.createElement('div'); pin.className = 'here-pin'; pin.innerHTML = '<span>你在這裡</span>';
+      t.classList.add('here'); const pin = document.createElement('div'); pin.className = 'here-pin'; pin.dataset.id = r.id; pin.innerHTML = '<span>你在這裡</span>';
       pin.style.left = P.left + '%'; pin.style.top = Math.max(2, P.top - 12) + '%'; pin.setAttribute('aria-hidden', 'true'); wrap.appendChild(pin); }
   });
   if (PORT) { const P = MAP.tagPos(PORT.id), t = document.createElement('div'); t.className = 'tag' + (selId === PORT.id ? ' sel' : ''); t.dataset.id = PORT.id;
@@ -493,7 +494,7 @@ setScale(); addEventListener('resize', setScale);
 const refT = (t) => esc(t).replace(/[^\s、]*[（(][^）)]*[）)]/g, (m) => `<bdi class="nw">${m}</bdi>`); // 出處裡的（縮寫）跟前一個詞綁一起不斷行
 const XP = new Set(['net-01', 'net-02', 'net-03', 'net-04', 'net-05', 'net-06', 'net-07', 'net-08', 'net-09', 'net-10', 'net-11']); // 有講解影片的知識點（explain/<id>.js）；其他課做好再加
 function lesson(r, i, id, plain = false) {
-  const n = KN.get(id), qs = shuffle(POOL.get(id) || []).slice(0, 2), LK = plain ? null : LS.get(id);
+  const n = KN.get(id), qs = spreadDup(shuffle(POOL.get(id) || [])).slice(0, 2), LK = plain ? null : LS.get(id);
   // 有互動關卡就用關卡（使用者 2026-11-14 選定）；隨時可切回原本的全文閱讀
   const modeBtn = (LS.has(id) ? `<button class="pbtn-s lk-mode" id="lkmode">${plain ? '互動版' : '看全文'}</button>` : '')
     + (XP.has(id) ? '<button class="pbtn-s lk-mode" id="lkxp">▶ 講解影片</button>' : '');
@@ -528,7 +529,7 @@ function lesson(r, i, id, plain = false) {
     }
     if ((n.terms || []).length) cards.push({ kind: '名詞卡', fn: (el) => termsCard(n.terms, el) });
     if ((n.pitfalls || []).length) cards.push({ kind: '容易搞混', pit: true, fn: (el) => trapsCard(n.pitfalls, el) });
-    cards.push({ kind: '記憶點', html: `<div class="lk-memo">${tx(LK.memo)}</div>${(n.refs || []).length ? `<div class="refs">出處：${n.refs.map((x) => x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${refT(x.t)}</a>` : refT(x.t)).join('、')}</div>` : ''}` });
+    cards.push({ kind: '一句話記住', html: `<div class="lk-memo">${tx(LK.memo)}</div>${(n.refs || []).length ? `<div class="refs">出處：${n.refs.map((x) => x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">${refT(x.t)}</a>` : refT(x.t)).join('、')}</div>` : ''}` });
   } else {
   page({ title: n.title, main:'<span class="kind">閱讀</span><div id="meas"></div>', nav:'<button class="pbtn">下一張</button>' });
   const meas = $('#meas'), navH = $('.nav').offsetHeight, groups = [[]];
@@ -573,7 +574,7 @@ function lesson(r, i, id, plain = false) {
         <button class="pbtn" id="next" ${(c.q && !answered.has(at)) || (c.blk && GATED.has(c.blk.type) && !cleared.has(at)) ? 'disabled' : ''}>${last ? '完成' : c.q ? '下一題' : '下一張'}</button>`,
       side: outline + layerSide(r, i, id) });
     if ($('#lkmode')) $('#lkmode').onclick = () => lesson(r, i, id, !plain);
-    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=141').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
+    if ($('#lkxp')) $('#lkxp').onclick = (e) => { const from = e.currentTarget; import('./explainer.js?v=142').then((m) => m.openExplainer(id, { from })).catch((err) => { console.error(err); alert('講解影片載入失敗，請檢查網路後再試一次。'); }); };
     if (c.blk) { const here = at; mount(c.blk, $('#lkb'), { region: r.id, uid: `${id}-${at}`, terms: boardTerms }, () => { cleared.add(here); if (at === here) $('#next').disabled = false; }); }
     if (c.fn) c.fn($('#lkb'));
     watchFit();
@@ -600,7 +601,7 @@ function trial(r, i) {
   const L = r.layers[i], N = 8, picks = [], owner = new Map(), res = [];
   const pools = shuffle(L.notes).map((id) => ({ id, qs: shuffle(POOL.get(id) || []) }));
   for (let round = 0; picks.length < N && pools.some((p) => p.qs.length); round++)
-    for (const p of pools) { if (picks.length >= N) break; const q = p.qs.shift(); if (q && !owner.has(q.id)) { owner.set(q.id, p.id); picks.push(q); } }
+    for (const p of pools) { if (picks.length >= N) break; const q = p.qs.shift(); if (q && !owner.has(q.id) && !(q.dup !== undefined && picks.some((x) => x.dup === q.dup))) { owner.set(q.id, p.id); picks.push(q); } }
   let at = 0, right = 0; const missed = new Set(), wrongQ = [], need = () => Math.ceil(picks.length * W.meta.passRate);
   const title = `${r.name}　${L.name}試煉`;
   const draw = () => {
@@ -672,7 +673,7 @@ function review() {
 function afterPool() {
   QID = new Map([...POOL.values()].flat().map((q) => [q.id, q])); let ch = false;
   for (const v of rvPending(ST)) if (KN.has(v.n) && !QID.has(v.q)) ch = rvClear(ST, v.q) || ch;
-  if (rvFill(ST, (n) => (KN.has(n) ? POOL.get(n) || [] : null))) ch = true;
+  if (rvFill(ST, (n) => (KN.has(n) ? spreadDup(POOL.get(n) || []) : null))) ch = true;
   if (ch) save();
   const noQ = fadedIds(ST).some((id) => KN.has(id) && !POOL.get(id)?.length); // 沒題可出的褪色不算了，題數要重畫
   if ((ch || noQ) && $('#app').classList.contains('map-mode') && !WALK) showMap();
@@ -715,7 +716,8 @@ function start() {
     if (cn) cn.forEach((n) => KN.set(n.id, n)); else W.regions = W.regions.filter((x) => x.id !== 'claude');
     if (nn) nn.forEach((n) => KN.set(n.id, n)); else W.regions = W.regions.filter((x) => x.id !== 'net'); // 協定燈塔島：同 claude 做法
     // 小檢查與試煉題優先用 world-pool.json（逐題人工判斷過「考的就是這則」的對應表），沒有才退回關鍵字自動配對
-    fetchPool = () => Promise.all([getJSON('questions.json'), cn ? getJSON('claude-quiz.json') : [], getJSON('world-pool.json').catch(() => null), nn ? getJSON('net-quiz.json') : []]).then(([q, cq, wp, nq]) => {
+    fetchPool = () => Promise.all([getJSON('questions.json'), cn ? getJSON('claude-quiz.json') : [], getJSON('world-pool.json').catch(() => null), nn ? getJSON('net-quiz.json') : [], getJSON('world-dup.json').catch(() => [])]).then(([q, cq, wp, nq, dup]) => {
+      const DG = new Map(dup.flatMap((g, i) => g.map((id) => [id, i]))); q.questions.forEach((x) => { if (DG.has(x.id)) x.dup = DG.get(x.id); });
       if (wp) { const QM = new Map(q.questions.map((x) => [x.id, x])); POOL = new Map(k.notes.map((n) => [n.id, (wp[n.id] || []).map((id) => QM.get(id)).filter(Boolean)])); }
       else POOL = buildPool(k.notes, q.questions);
       if (cn) { cn.forEach((n) => POOL.set(n.id, [])); cq.forEach((x) => POOL.get(x.note)?.push(x)); }

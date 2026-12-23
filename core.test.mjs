@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { nextBox, isMastered, scoreExam, progressStats, wrongQuestionIds, toMarkdown, reviewPriority,
   bankOf, levelOf, isOfficial, countIn, firstLevelWith, subjectsIn, resolveSubs, rangeQuestions, mergeWorld, rvPending, rvAdd, rvClear, fixFail, rvFill,
-  FADE, DAY, LONG, okNote, isFaded, fadedIds, fadeFix, fadeUp, learned, fadeStart } from './core.js';
+  FADE, DAY, LONG, okNote, isFaded, fadedIds, fadeFix, fadeUp, learned, fadeStart, spreadDup } from './core.js';
 
 // 出題優先序:錯題(0) < 沒做過(1) < 做過未掌握(2) < 已掌握(3)
 assert.equal(reviewPriority({ box: 1, attempts: 2, wrong: 1 }), 0);
@@ -190,6 +190,11 @@ assert.equal(firstLevelWith(bank, bankOf('official')), '初級');
   learned(s2, 'k', 0, T0 + 7 * D); assert.equal(s2.notes.k.lv, 3);
   learned(s2, 'n', 0, T0); assert.deepEqual(s2.notes.n, okNote(T0));
   learned(s2, 'n', 1, T0); assert.equal(s2.notes.n.s, 'rv');
+}
+
+{ // 換句話說的同組題：先各出一題，其餘排最後，一題都不少
+  const q = [{ id: 'a', dup: 0 }, { id: 'b', dup: 0 }, { id: 'c' }, { id: 'd', dup: 1 }, { id: 'e' }];
+  assert.equal(spreadDup(q).map((x) => x.id).join(''), 'acdeb'); assert.deepEqual(spreadDup([]), []);
 }
 
 console.log('PASS');

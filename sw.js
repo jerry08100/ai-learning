@@ -1,7 +1,7 @@
 // 離線快取：安裝時只存首頁需要的檔（SHELL），其他檔案用到才存；打開過的國家離線都能再打開。
 // 改版要更新快取時，把 CACHE 版號 +1（舊快取裡有的檔會跟著換成新版，見 carry）。
 
-const CACHE = 'ipas-v141';
+const CACHE = 'ipas-v142';
 const SHELL = ['./', 'index.html', 'world.css', 'pwa.js', 'fx.js', 'worldmap.js', 'world.json', 'earth-world.json', 'history-world.json', 'manifest.json', 'favicon.svg', 'icon-192.png', 'assets/home/isle-earth.webp', 'assets/home/isle-ai.webp', 'assets/home/isle-history.webp', 'assets/cubic11-fill.woff2'];
 const bare = (u) => { const x = new URL(u, self.registration.scope); x.search = x.hash = ''; return x.href; }; // 網址去掉 ?v=，同一個檔只存一份
 const FRESH = /(\/|\.(json|js|css|html))$/; // 頁面、程式、資料；其他是圖、字型、聲音

@@ -15,7 +15,7 @@ const ROADS = [['xianqin','qinhan'],['xianqin','weijin'],['qinhan','suitang'],['
 // 大陸：幾個橢圓疊起來（格座標 cx, cy, rx, ry）
 const BLOBS = [[24, 35, 20, 30], [23, 11, 18, 8], [24, 60, 17, 8], [12, 40, 9, 13], [37, 38, 9, 13]];
 // 大河：由北往南穿過大陸中央，在宋與明之間轉向西出海（格座標折線）
-const RIVER = [[24, 1], [23.5, 7], [22, 14], [23, 20], [22.5, 30], [24, 36], [23, 44], [20, 48.5], [12, 49.5], [5, 49], [-1, 49.5]];
+const RIVER = [[24, 1], [23.5, 7], [22, 14], [23, 20], [22.5, 30], [24, 36], [23, 44], [20.5, 49.5], [16.5, 51.5], [12.5, 51.2], [8, 49.5], [5, 49], [-1, 49.5]];
 const BAYC = [4.6, 59]; // 寶船海港的海灣中心 // 揭露海港的海灣中心
 const standX = (id) => (id === 'ming' ? 62 : -40); // 勇者站的位置（相對區域中心）：寶船左邊是海，站右邊的岸上
 const ax0 = (id) => LAYOUT[id].sx * T + 8, ay0 = (id) => LAYOUT[id].sy * T + 8; // 區域中心（像素）
@@ -65,7 +65,7 @@ const OCC = new Uint8Array(N); // 已被道路、建物、水佔用（樹不長�
     if (REG[i] < 0) continue;
     // 揭露海港的海灣、碳匯濕地的水塘
     if (IDS[REG[i]] === 'ming' && Math.hypot(tx - BAYC[0], ty - BAYC[1]) < 3.8 + (vn(tx, ty) - 0.5) * 1.2) WAT[i] = 2;
-    let rd = 9; if (tx < 26 && ty < 51) for (let s = 1; s < RIVER.length; s++) rd = Math.min(rd, segD(tx, ty, RIVER[s - 1], RIVER[s]));
+    let rd = 9; if (tx < 26 && ty < 54) for (let s = 1; s < RIVER.length; s++) rd = Math.min(rd, segD(tx, ty, RIVER[s - 1], RIVER[s]));
     if (rd < 0.42 + (vn(tx * 2, ty * 2) - 0.5) * 0.12 && WAT[i] === 0) WAT[i] = 1;
   }
   const bfs = (D, src, pass) => { let q = []; for (let i = 0; i < N; i++) if (src(i)) { D[i] = 0; q.push(i); }
@@ -293,12 +293,27 @@ function paintTerrain(ctx) {
   }
   ctx.putImageData(img, 0, 0);
 }
+// 過河處的木拱橋：BRIDGES 是道路連續過水的一段，兩頭各多搭 9 像素到岸上。先畫水面影子，再畫橋面木板、兩側紅欄杆
+const BRIDGES = ROADPTS.reduce((o, q, k) => { if (q[2]) { if (k && ROADPTS[k - 1][2]) o[o.length - 1].push(q); else o.push([q]); } return o; }, []);
+function bridge(run) {
+  const [ax, ay] = run[0], [bx, by] = run[run.length - 1], L0 = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / L0, uy = (by - ay) / L0, L = L0 + 18, flat = Math.abs(ux) > 0.7;
+  const at2 = (s, w) => [ax + ux * (s - 9) - uy * w, ay + uy * (s - 9) + ux * w], hump = (s) => Math.sin(s / L * Math.PI) * (flat ? 5 : 2);
+  for (let s = 0; s <= L; s += 0.5) for (let w = -6; w <= 6; w += 0.5) { const [x, y] = at2(s, w), X = Math.round(x) + 2, Y = Math.round(y) + 5, i = cellAt(X, Y); if (i >= 0 && WAT[i]) px(X, Y, '#1f4f78'); }
+  const rail = (w) => { for (let s = 0; s <= L; s += 0.5) { const [x, y] = at2(s, w), X = Math.round(x), Y = Math.round(y - hump(s)), post = s % 8 < 1.5 || s > L - 1.5;
+    if (flat) { rect(X, Y - 5, 1, 1, '#e0604a'); rect(X, Y - 4, 1, 1, '#a8322a'); if (post) rect(X, Y - 6, 1, 7, '#7c2420'); else px(X, Y - 1, '#a8322a'); }
+    else { rect(X - 1, Y - 3, 2, 2, post ? '#e0604a' : '#a8322a'); if (post) rect(X - 1, Y - 4, 2, 5, '#7c2420'); } } };
+  if (flat) rail(-6);
+  for (let s = 0; s <= L; s += 0.5) for (let w = -6; w <= 6; w += 0.5) { const [x, y] = at2(s, w), k = s % 4;
+    px(Math.round(x), Math.round(y - hump(s)), Math.abs(w) > 5.4 ? S.wd[1] : k < 1 ? S.wd[2] : k < 2 ? S.wd[4] : S.wd[3]); }
+  if (flat) { for (let s = 0; s <= L; s += 0.5) { const [x, y] = at2(s, 6); rect(Math.round(x), Math.round(y - hump(s)) + 1, 1, 2, S.wd[0]); } } else rail(-6);
+  rail(6);
+}
 function buildStatic() {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H; g = cv.getContext('2d');
   paintTerrain(g);
   for (const [x, y] of ROADPTS) { g.fillStyle = '#7a5a3e'; g.fillRect(Math.round(x) - 4, Math.round(y) - 3, 9, 7); }
-  for (const [x, y, br] of ROADPTS) { const X = Math.round(x), Y = Math.round(y); if (br) { rect(X - 5, Y - 4, 11, 9, S.wd[3]); rect(X - 5, Y - 4, 11, 1, S.wd[4]); rect(X - 5, Y + 4, 11, 1, S.wd[1]); }
-    else { rect(X - 3, Y - 2, 7, 5, '#c9a36c'); if (hash(X, Y) > 0.8) px(X + 1, Y, '#e6cc94'); if (hash(Y, X) > 0.85) px(X - 1, Y + 1, '#9c7a52'); } }
+  for (const [x, y] of ROADPTS) { const X = Math.round(x), Y = Math.round(y); rect(X - 3, Y - 2, 7, 5, '#c9a36c'); if (hash(X, Y) > 0.8) px(X + 1, Y, '#e6cc94'); if (hash(Y, X) > 0.85) px(X - 1, Y + 1, '#9c7a52'); }
+  BRIDGES.forEach(bridge);
   const items = [...DECOR, ...IDS.flatMap((id) => SET[id].st)].sort((a, b) => a.y - b.y);
   // 物件畫在獨立圖層，光影（投影、環境光遮蔽、輪廓光、雲影）由 map-light.js 算好再疊回地面（美術升級第 2 階段）
   const ob = document.createElement('canvas'); ob.width = W; ob.height = H; const g0 = g; g = ob.getContext('2d', { willReadFrequently: true });
@@ -333,9 +348,12 @@ function mark(x, y) { rect(x - 5, y - 20, 11, 21, BLK); rect(x - 4, y - 19, 9, 1
 // 回傳勇者腳下的點 [x, y, 在海上]，約 1 像素一點；在海上那段由 draw 畫成小船
 export function route(a, b, can = () => true, avoid = []) {
   if (!LAYOUT[a] || !LAYOUT[b] || a === b) return [];
-  const n = GW * GH, C = new Uint8Array(n), p0 = [ax0(a) + standX(a), ay0(a) + 22], p1 = [ax0(b) + standX(b), ay0(b) + 22];
-  for (let j = 0; j < n; j++) { const x = (j % GW) * 4 + 2, y = ((j / GW) | 0) * 4 + 2, i = cellAt(x, y), r = REG[i], sea = r < 0 || WAT[i] === 2;
-    C[j] = (RD[j] ? 1 : sea ? 9 : WAT[i] ? 20 : 8) + (BLD[j] || avoid.some(([x0, y0, x1, y1]) => x > x0 - 9 && x < x1 + 7 && y > y0 && y < y1 + 29) ? 60 : 0)
+  const n = GW * GH, C = new Uint16Array(n), p0 = [ax0(a) + standX(a), ay0(a) + 22], p1 = [ax0(b) + standX(b), ay0(b) + 22];
+  // 手機名牌大、整段路都被壓住：避開會繞一大圈，改成不避名牌、土路只比草地便宜一點，走最短的路
+  const big = avoid.some((t) => t[2] - t[0] > 140), road = big ? 6 : 1; if (big) avoid = [];
+  for (let j = 0; j < n; j++) { const x = (j % GW) * 4 + 2, y = ((j / GW) | 0) * 4 + 2, i = cellAt(x, y), r = REG[i], sea = r < 0 || WAT[i] === 2, riv = !sea && (WAT[i] || (!RD[j] && [[-4, -4], [4, -4], [-4, 4], [4, 4]].some(([u, v]) => WAT[cellAt(x + u, y + v)] === 1))); // 貼著河岸的格子也算河
+    if (riv) { C[j] = RD[j] ? road : 2000; continue; } // 過河只走橋：橋面不受名牌、未開放區加成，其餘河水貴到不會選
+    C[j] = (RD[j] ? road : sea ? 9 : 8) + (BLD[j] ? 60 : avoid.some(([x0, y0, x1, y1]) => x > x0 - 9 && x < x1 + 7 && y > y0 && y < y1 + 29) ? 60 : 0)
       + (!sea && IDS[r] !== a && IDS[r] !== b && !can(IDS[r]) ? 6 : 0); }
   const s = (p0[1] >> 2) * GW + (p0[0] >> 2), e = (p1[1] >> 2) * GW + (p1[0] >> 2), D = new Int32Array(n).fill(2e9), P = new Int32Array(n).fill(-1), Q = [[s]]; D[s] = 0;
   done: for (let d = 0; d < Q.length; d++) for (const j of Q[d] || []) { if (D[j] !== d) continue; if (j === e) break done;
@@ -344,10 +362,11 @@ export function route(a, b, can = () => true, avoid = []) {
       const nd = d + C[k] * (dx && dy ? 14 : 10); if (nd < D[k]) { D[k] = nd; P[k] = j; (Q[nd] ||= []).push(k); } } }
   const c = []; for (let j = e; j >= 0; j = P[j]) c.unshift([(j % GW) * 4 + 2, ((j / GW) | 0) * 4 + 2]); c[0] = p0; c[c.length - 1] = p1;
   // 格子路線鋸齒：前後各 2 格平均一次；再補成約 1 像素一點。海上的點放三份：船慢一點，看得出在坐船
-  const sm = c.map((q, k) => { if (!k || k === c.length - 1) return q; const w = c.slice(Math.max(0, k - 2), k + 3); return [w.reduce((t, v) => t + v[0], 0) / w.length, w.reduce((t, v) => t + v[1], 0) / w.length]; });
+  const wet = (q) => { const i = cellAt(q[0], q[1]); return i >= 0 && WAT[i] && WAT[i] !== 2; }; // 橋上和橋頭不平均，免得切過橋角踩到水
+  const sm = c.map((q, k) => { if (!k || k === c.length - 1 || c.slice(Math.max(0, k - 2), k + 3).some(wet)) return q; const w = c.slice(Math.max(0, k - 2), k + 3); return [w.reduce((t, v) => t + v[0], 0) / w.length, w.reduce((t, v) => t + v[1], 0) / w.length]; });
   const out = [];
   for (let k = 1; k < sm.length; k++) { const [x0, y0] = sm[k - 1], [x1, y1] = sm[k], L = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0)));
-    for (let t = 0; t < L; t++) { const x = x0 + (x1 - x0) * t / L, y = y0 + (y1 - y0) * t / L, i = cellAt(x | 0, y | 0), sea = i < 0 || REG[i] < 0 || WAT[i] === 2; for (let m = sea ? 3 : 1; m--;) out.push([x, y, sea]); } }
+    for (let t = 0; t < L; t++) { const x = x0 + (x1 - x0) * t / L, y = y0 + (y1 - y0) * t / L, i = cellAt(x | 0, y | 0), sea = i < 0 || REG[i] < 0 || WAT[i] === 2 || (WAT[i] === 1 && x < 140); /* 出海口那段也是坐船 */ for (let m = sea ? 3 : 1; m--;) out.push([x, y, sea]); } }
   out.push([...p1, false]); return out;
 }
 

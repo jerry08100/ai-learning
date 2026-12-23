@@ -667,6 +667,8 @@ header h1, .ttl, .sh-head h2, .result h2, .lside h3 { color:var(--gold2); text-s
 .tag.sel .seg i { background:rgba(33,23,10,.35); } .tag.sel .seg i.on { background:#2f6b3a; }
 .here-pin span { color:#21170a; background:var(--gold2); border:0; box-shadow:0 0 0 2px var(--edge), 0 6px 14px rgba(6,8,22,.55); }
 .here-pin::after { border-top-color:var(--gold2); }
+/* 手機：寶船海港的旗標往左靠，才不會蓋住北邊那座橋 */
+@media (max-width:600px) { .here-pin[data-id=ming] { translate:-35% 0; } .here-pin[data-id=ming]::after { left:85%; } }
 .rlist button { border:0; background:rgba(9,11,22,.5); box-shadow:inset 0 0 0 2px var(--line-dim); color:var(--paper); }
 .rlist button:hover { background:rgba(111,128,180,.14); box-shadow:inset 0 0 0 2px var(--line); }
 .rlist button:focus-visible { outline:none; box-shadow:inset 0 0 0 2px var(--c); }
